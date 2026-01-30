@@ -1,0 +1,3867 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>מערכת ניהול שיעורים</title>
+  
+  <!-- Chart.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+  <!-- LZString for data compression -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  
+  <style>
+    /* ===== DESIGN SYSTEM ===== */
+    :root {
+      /* Primary Colors */
+      --primary-50: #eff6ff;
+      --primary-100: #dbeafe;
+      --primary-200: #bfdbfe;
+      --primary-500: #3b82f6;
+      --primary-600: #2563eb;
+      --primary-700: #1d4ed8;
+      
+      /* Success */
+      --success-50: #f0fdf4;
+      --success-100: #dcfce7;
+      --success-500: #22c55e;
+      --success-600: #16a34a;
+      
+      /* Warning */
+      --warning-50: #fffbeb;
+      --warning-100: #fef3c7;
+      --warning-500: #f59e0b;
+      --warning-600: #d97706;
+      
+      /* Danger */
+      --danger-50: #fef2f2;
+      --danger-100: #fee2e2;
+      --danger-500: #ef4444;
+      --danger-600: #dc2626;
+      
+      /* Neutral */
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+      
+      /* Spacing */
+      --spacing-xs: 0.25rem;
+      --spacing-sm: 0.5rem;
+      --spacing-md: 1rem;
+      --spacing-lg: 1.5rem;
+      --spacing-xl: 2rem;
+      --spacing-2xl: 3rem;
+      
+      /* Shadows */
+      --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+      --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+      --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+      
+      /* Radius */
+      --radius-sm: 0.375rem;
+      --radius-md: 0.5rem;
+      --radius-lg: 0.75rem;
+      --radius-xl: 1rem;
+      --radius-2xl: 1.5rem;
+      
+      /* Transitions */
+      --transition-fast: 150ms ease;
+      --transition-base: 200ms ease;
+      --transition-slow: 300ms ease;
+    }
+
+    /* ===== BASE STYLES ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-900);
+      direction: rtl;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--spacing-xl);
+      padding-bottom: 120px;
+    }
+
+    /* ===== TYPOGRAPHY ===== */
+    .page-title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--gray-900);
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .page-subtitle {
+      font-size: 1rem;
+      color: var(--gray-500);
+      font-weight: 400;
+    }
+
+    .section-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      color: var(--gray-900);
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .card-title {
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--gray-900);
+      margin-bottom: var(--spacing-lg);
+      padding-bottom: var(--spacing-md);
+      border-bottom: 2px solid var(--gray-100);
+    }
+
+    /* ===== HEADER ===== */
+    .header {
+      background: white;
+      border: 1px solid var(--gray-200);
+      padding: var(--spacing-xl);
+      margin-bottom: var(--spacing-xl);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-logo {
+      flex-shrink: 0;
+    }
+
+    .logo-image {
+      max-height: 120px;
+      height: auto;
+      width: auto;
+      max-width: 300px;
+      object-fit: contain;
+    }
+
+    .header-gradient {
+      background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-700) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* ===== NAVIGATION ===== */
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--gray-200);
+      padding: var(--spacing-sm) var(--spacing-md);
+      padding-bottom: calc(var(--spacing-sm) + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: var(--spacing-xs);
+      z-index: 1000;
+      box-shadow: 0 -4px 6px -1px rgb(0 0 0 / 0.1);
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--spacing-xs);
+      padding: var(--spacing-sm);
+      border: none;
+      background: none;
+      color: var(--gray-500);
+      cursor: pointer;
+      transition: all var(--transition-base);
+      border-radius: var(--radius-md);
+      font-size: 0.75rem;
+      font-weight: 500;
+      min-height: 60px;
+    }
+
+    .nav-btn:hover {
+      background: var(--gray-50);
+      color: var(--primary-600);
+    }
+
+    .nav-btn.active {
+      color: var(--primary-600);
+      background: var(--primary-50);
+    }
+
+    .nav-icon {
+      font-size: 1.5rem;
+      line-height: 1;
+    }
+
+    /* ===== CARDS ===== */
+    .card {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius-xl);
+      padding: var(--spacing-xl);
+      margin-bottom: var(--spacing-xl);
+      box-shadow: var(--shadow-sm);
+      transition: box-shadow var(--transition-base);
+    }
+
+    .card:hover {
+      box-shadow: var(--shadow-md);
+    }
+
+    /* ===== FORMS ===== */
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--spacing-lg);
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .form-group {
+      margin-bottom: var(--spacing-lg);
+    }
+
+    label {
+      display: block;
+      margin-bottom: var(--spacing-sm);
+      font-weight: 600;
+      color: var(--gray-700);
+      font-size: 0.875rem;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: var(--spacing-md);
+      border: 2px solid var(--gray-200);
+      border-radius: var(--radius-md);
+      font-size: 1rem;
+      transition: all var(--transition-base);
+      background: white;
+      color: var(--gray-900);
+      min-height: 48px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary-500);
+      box-shadow: 0 0 0 3px var(--primary-100);
+    }
+
+    input:disabled, select:disabled, textarea:disabled {
+      background: var(--gray-100);
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    /* ===== BUTTONS ===== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--spacing-sm);
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: var(--radius-md);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all var(--transition-base);
+      background: var(--primary-500);
+      color: white;
+      box-shadow: var(--shadow-sm);
+      min-height: 48px;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--primary-600);
+      box-shadow: var(--shadow-md);
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    .btn-success {
+      background: var(--success-500);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: var(--success-600);
+    }
+
+    .btn-warning {
+      background: var(--warning-500);
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      background: var(--warning-600);
+    }
+
+    .btn-danger {
+      background: var(--danger-500);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger-600);
+    }
+
+    .btn-secondary {
+      background: var(--gray-500);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--gray-600);
+    }
+
+    .btn-sm {
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+      min-height: 36px;
+    }
+
+    .btn.loading {
+      position: relative;
+      color: transparent;
+      pointer-events: none;
+    }
+
+    .btn.loading::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      top: 50%;
+      left: 50%;
+      margin-left: -10px;
+      margin-top: -10px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ===== STATS ===== */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: var(--spacing-lg);
+      margin-bottom: var(--spacing-xl);
+    }
+
+    .stat-card {
+      background: white;
+      border: 1px solid var(--gray-200);
+      padding: var(--spacing-lg);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow-sm);
+      transition: all var(--transition-base);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .stat-card.clickable {
+      cursor: pointer;
+    }
+
+    .stat-card.clickable:active {
+      transform: translateY(0);
+    }
+
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary-500), var(--primary-600));
+    }
+
+    .stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-md);
+    }
+
+    .stat-icon {
+      font-size: 2rem;
+      opacity: 0.8;
+    }
+
+    .stat-trend {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.5rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .stat-trend.up {
+      background: var(--success-100);
+      color: var(--success-600);
+    }
+
+    .stat-trend.down {
+      background: var(--danger-100);
+      color: var(--danger-600);
+    }
+
+    .stat-number {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--primary-600);
+      margin-bottom: var(--spacing-xs);
+      line-height: 1;
+    }
+
+    .stat-label {
+      color: var(--gray-600);
+      font-weight: 500;
+      font-size: 0.875rem;
+    }
+
+    /* ===== TABLES ===== */
+    .table-container {
+      overflow-x: auto;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--gray-200);
+      background: white;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: var(--spacing-md);
+      text-align: right;
+      border-bottom: 1px solid var(--gray-200);
+    }
+
+    th {
+      background: var(--gray-50);
+      color: var(--gray-700);
+      font-weight: 600;
+      font-size: 0.875rem;
+      position: relative;
+    }
+
+    .sort-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-xs);
+      padding: 0;
+      width: 100%;
+      justify-content: flex-start;
+    }
+
+    .sort-icon {
+      opacity: 0.3;
+      transition: opacity var(--transition-base);
+    }
+
+    .sort-btn:hover .sort-icon {
+      opacity: 1;
+    }
+
+    .sort-btn.active .sort-icon {
+      opacity: 1;
+      color: var(--primary-600);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr {
+      transition: background var(--transition-fast);
+    }
+
+    tbody tr:hover {
+      background: var(--gray-50);
+    }
+
+    /* ===== LESSONS ===== */
+    .lesson-item {
+      background: white;
+      border: 1px solid var(--gray-200);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      margin-bottom: var(--spacing-md);
+      transition: all var(--transition-base);
+    }
+
+    .lesson-item:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+
+    .lesson-item.paid {
+      border-right: 4px solid var(--success-500);
+    }
+
+    .lesson-item.unpaid {
+      border-right: 4px solid var(--danger-500);
+    }
+
+    .lesson-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: var(--spacing-md);
+      gap: var(--spacing-md);
+    }
+
+    .lesson-title {
+      font-size: 1.125rem;
+      font-weight: 600;
+      color: var(--gray-900);
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .lesson-details {
+      color: var(--gray-600);
+      font-size: 0.875rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-sm);
+    }
+
+    .lesson-price {
+      font-size: 1.5rem;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .lesson-price.paid {
+      color: var(--success-600);
+    }
+
+    .lesson-price.unpaid {
+      color: var(--danger-600);
+    }
+
+    .lesson-status {
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-top: var(--spacing-xs);
+    }
+
+    .lesson-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+      flex-wrap: wrap;
+      margin-top: var(--spacing-md);
+      padding-top: var(--spacing-md);
+      border-top: 1px solid var(--gray-100);
+    }
+
+    /* ===== TABS ===== */
+    .tab {
+      display: none;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+
+    .tab.active {
+      display: block;
+      animation: fadeInUp 0.3s ease forwards;
+    }
+
+    @keyframes fadeInUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ===== NOTIFICATIONS ===== */
+    .notification {
+      position: fixed;
+      top: var(--spacing-xl);
+      left: var(--spacing-xl);
+      background: white;
+      color: var(--gray-900);
+      padding: var(--spacing-md) var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-xl);
+      z-index: 2000;
+      transform: translateX(-500px);
+      transition: transform 0.3s ease;
+      border-right: 4px solid var(--primary-500);
+      max-width: 400px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+    }
+
+    .notification.show {
+      transform: translateX(0);
+    }
+
+    .notification.success {
+      border-right-color: var(--success-500);
+      background: var(--success-50);
+    }
+
+    .notification.error {
+      border-right-color: var(--danger-500);
+      background: var(--danger-50);
+    }
+
+    .notification.warning {
+      border-right-color: var(--warning-500);
+      background: var(--warning-50);
+    }
+
+    .undo-btn {
+      background: var(--primary-500);
+      color: white;
+      border: none;
+      padding: 0.25rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      cursor: pointer;
+      font-weight: 600;
+      margin-right: var(--spacing-sm);
+    }
+
+    .undo-btn:hover {
+      background: var(--primary-600);
+    }
+
+    /* ===== SEARCH & FILTERS ===== */
+    .search-filter-bar {
+      display: flex;
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-lg);
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 250px;
+      position: relative;
+    }
+
+    .search-box input {
+      padding-right: 3rem;
+    }
+
+    .search-icon {
+      position: absolute;
+      right: var(--spacing-md);
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--gray-400);
+      pointer-events: none;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-xs);
+    }
+
+    .advanced-filters {
+      background: var(--gray-50);
+      padding: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      margin-bottom: var(--spacing-lg);
+      border: 1px solid var(--gray-200);
+      display: none;
+    }
+
+    .advanced-filters.show {
+      display: block;
+      animation: fadeInUp 0.3s ease;
+    }
+
+    .filter-actions {
+      display: flex;
+      gap: var(--spacing-sm);
+      margin-top: var(--spacing-md);
+    }
+
+    /* ===== EMPTY STATE ===== */
+    .empty-state {
+      text-align: center;
+      padding: var(--spacing-2xl) var(--spacing-xl);
+      background: white;
+      border: 2px dashed var(--gray-200);
+      border-radius: var(--radius-xl);
+    }
+
+    .empty-icon {
+      font-size: 4rem;
+      margin-bottom: var(--spacing-lg);
+      opacity: 0.3;
+    }
+
+    .empty-title {
+      font-size: 1.5rem;
+      color: var(--gray-900);
+      margin-bottom: var(--spacing-sm);
+      font-weight: 600;
+    }
+
+    .empty-description {
+      color: var(--gray-500);
+      margin-bottom: var(--spacing-xl);
+      max-width: 400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ===== CALENDAR ===== */
+    .calendar-controls {
+      display: flex;
+      gap: var(--spacing-sm);
+      margin-bottom: var(--spacing-lg);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .calendar-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-xl);
+      gap: var(--spacing-md);
+      flex-wrap: wrap;
+    }
+
+    .calendar-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--gray-900);
+      flex: 1;
+      text-align: center;
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 1px;
+      background: var(--gray-200);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--gray-200);
+    }
+
+    .calendar-day-header {
+      background: var(--gray-50);
+      color: var(--gray-700);
+      padding: var(--spacing-md);
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
+    .calendar-day {
+      background: white;
+      padding: var(--spacing-sm);
+      min-height: 100px;
+      cursor: pointer;
+      transition: background var(--transition-fast);
+      position: relative;
+    }
+
+    .calendar-day:hover {
+      background: var(--gray-50);
+    }
+
+    .calendar-day.today {
+      background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 100%);
+      color: white;
+      font-weight: 600;
+    }
+
+    .calendar-day.today::before {
+      content: 'היום';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0.625rem;
+      background: rgba(255,255,255,0.9);
+      color: var(--primary-600);
+      padding: 2px 6px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+    }
+
+    .calendar-day.today .calendar-day-number {
+      background: rgba(255,255,255,0.2);
+      padding: 4px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 28px;
+    }
+
+    .calendar-day.other-month {
+      opacity: 0.3;
+    }
+
+    .calendar-day-number {
+      font-weight: 600;
+      margin-bottom: var(--spacing-sm);
+      font-size: 0.875rem;
+    }
+
+    .calendar-lesson {
+      background: var(--primary-500);
+      color: white;
+      padding: 4px 6px;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      margin: 2px 0;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .calendar-lesson:hover {
+      transform: scale(1.05);
+      z-index: 10;
+    }
+
+    .calendar-lesson.paid {
+      background: var(--success-500);
+    }
+
+    .calendar-lesson.unpaid {
+      background: var(--danger-500);
+    }
+
+    /* Mobile calendar optimizations */
+    .calendar-day-badge {
+      display: none;
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary-500);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 12px;
+      min-width: 24px;
+      text-align: center;
+    }
+
+    .calendar-day-indicators {
+      display: none;
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 2px;
+      justify-content: center;
+    }
+
+    .calendar-indicator {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary-500);
+    }
+
+    .calendar-indicator.paid {
+      background: var(--success-500);
+    }
+
+    .calendar-indicator.unpaid {
+      background: var(--danger-500);
+    }
+
+    /* ===== MODAL ===== */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity var(--transition-base);
+    }
+
+    .modal.show {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal-content {
+      background: white;
+      padding: var(--spacing-xl);
+      border-radius: var(--radius-xl);
+      max-width: 600px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-xl);
+      transform: scale(0.9);
+      transition: transform var(--transition-base);
+    }
+
+    .modal.show .modal-content {
+      transform: scale(1);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: var(--spacing-xl);
+      padding-bottom: var(--spacing-md);
+      border-bottom: 2px solid var(--gray-100);
+    }
+
+    .modal-header h3 {
+      color: var(--gray-900);
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .modal-close {
+      background: var(--gray-100);
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      color: var(--gray-600);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      transition: all var(--transition-fast);
+    }
+
+    .modal-close:hover {
+      background: var(--gray-200);
+      color: var(--gray-900);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: var(--spacing-md);
+      justify-content: flex-end;
+      margin-top: var(--spacing-xl);
+      padding-top: var(--spacing-md);
+      border-top: 1px solid var(--gray-100);
+    }
+
+    /* ===== LOADING ===== */
+    #appLoader {
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,0.98);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity var(--transition-slow);
+    }
+
+    #appLoader.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-content {
+      text-align: center;
+    }
+
+    .loader-spinner {
+      width: 50px;
+      height: 50px;
+      border: 4px solid var(--gray-200);
+      border-top-color: var(--primary-500);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto var(--spacing-lg);
+    }
+
+    .loader-text {
+      color: var(--primary-600);
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+
+    /* ===== SYNC STATUS ===== */
+    .sync-status {
+      position: fixed;
+      bottom: 80px;
+      left: var(--spacing-lg);
+      padding: var(--spacing-sm) var(--spacing-md);
+      border-radius: var(--radius-lg);
+      background: var(--success-500);
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 600;
+      z-index: 999;
+      box-shadow: var(--shadow-md);
+      transition: all var(--transition-base);
+    }
+
+    .sync-status.syncing {
+      background: var(--warning-500);
+    }
+
+    .sync-status.error {
+      background: var(--danger-500);
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 768px) {
+      .container {
+        padding: var(--spacing-md);
+        padding-bottom: 100px;
+      }
+
+      .header {
+        padding: var(--spacing-lg);
+      }
+
+      .page-title {
+        font-size: 1.75rem;
+      }
+
+      .card {
+        padding: var(--spacing-lg);
+      }
+
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: var(--spacing-md);
+      }
+
+      .stat-number {
+        font-size: 1.5rem;
+      }
+
+      .stat-icon {
+        font-size: 1.5rem;
+      }
+
+      .lesson-header {
+        flex-direction: column;
+        gap: var(--spacing-md);
+      }
+
+      .lesson-price {
+        text-align: right;
+      }
+
+      .search-filter-bar {
+        flex-direction: column;
+      }
+
+      .search-box {
+        width: 100%;
+      }
+
+      .calendar-day {
+        min-height: 50px;
+        padding: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .calendar-day-number {
+        font-size: 0.875rem;
+        margin-bottom: 4px;
+      }
+
+      .calendar-lesson {
+        display: none !important;
+      }
+
+      .calendar-day-badge {
+        display: block;
+        position: static;
+        transform: none;
+        margin-top: 4px;
+      }
+
+      .calendar-day-indicators {
+        display: flex;
+        margin-top: 4px;
+      }
+
+      .calendar-nav {
+        flex-direction: column;
+        gap: var(--spacing-sm);
+      }
+
+      .calendar-title {
+        order: -1;
+        margin-bottom: var(--spacing-sm);
+      }
+
+      .calendar-controls {
+        flex-wrap: wrap;
+        gap: var(--spacing-xs);
+      }
+
+      .calendar-controls .btn {
+        flex: 1;
+        min-width: 80px;
+        font-size: 0.75rem;
+        padding: var(--spacing-xs) var(--spacing-sm);
+      }
+
+      .modal-content {
+        width: 95%;
+        padding: var(--spacing-lg);
+      }
+
+      .modal-actions {
+        flex-direction: column;
+      }
+
+      .modal-actions .btn {
+        width: 100%;
+      }
+
+      .sync-status {
+        bottom: 70px;
+        left: var(--spacing-md);
+        font-size: 0.625rem;
+        padding: var(--spacing-xs) var(--spacing-sm);
+      }
+    }
+
+    /* ===== UTILITIES ===== */
+    .focus-visible:focus {
+      outline: 3px solid var(--primary-500);
+      outline-offset: 2px;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- APP LOADER -->
+  <div id="appLoader">
+    <div class="loader-content">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">טוען נתונים...</div>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION -->
+  <div id="notification" class="notification"></div>
+
+  <!-- SYNC STATUS -->
+  <div id="syncStatus" class="sync-status">מסונכרן</div>
+
+  <div class="container">
+    <!-- HEADER -->
+    <div class="header">
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 24px;">
+        <div style="flex: 1; text-align: center;">
+          <h1 class="page-title">
+            <span class="header-gradient">מערכת ניהול שיעורים</span>
+          </h1>
+          <p class="page-subtitle">ניהול מתקדם ויעיל של תלמידים ושיעורים פרטיים</p>
+        </div>
+        <div class="header-logo">
+          <img src="./logo.png" 
+               alt="OH!tessori Logo" 
+               class="logo-image">
+        </div>
+      </div>
+    </div>
+
+    <!-- NAVIGATION -->
+    <nav class="nav" role="navigation" aria-label="ניווט ראשי">
+      <button class="nav-btn active" onclick="showTab('dashboard', this)" aria-label="עבור לדשבורד">
+        <span class="nav-icon">📊</span>
+        <span>דשבורד</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('students', this)" aria-label="עבור לתלמידים">
+        <span class="nav-icon">👥</span>
+        <span>תלמידים</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('lessons', this)" aria-label="עבור לשיעורים">
+        <span class="nav-icon">📚</span>
+        <span>שיעורים</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('calendar', this)" aria-label="עבור ליומן">
+        <span class="nav-icon">📅</span>
+        <span>יומן</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('payments', this)" aria-label="עבור לתשלומים">
+        <span class="nav-icon">💰</span>
+        <span>תשלומים</span>
+      </button>
+      <button class="nav-btn" onclick="showTab('reports', this)" aria-label="עבור לדוחות">
+        <span class="nav-icon">📋</span>
+        <span>דוחות</span>
+      </button>
+    </nav>
+
+    <!-- DASHBOARD TAB -->
+    <div id="dashboard" class="tab active">
+      <div class="stats-grid" id="dashboardStats">
+        <!-- Stats will be populated by JavaScript -->
+      </div>
+      
+      <div class="card" style="text-align: center; padding: 24px; margin-bottom: 24px;">
+        <button class="btn btn-success" onclick="quickAddLesson()" style="font-size: 1.125rem; padding: 16px 32px;">
+          ➕ הוספת שיעור מהיר
+        </button>
+      </div>
+      
+      <div class="card">
+        <h2 class="card-title">פעילות אחרונה</h2>
+        <div id="recentActivity">
+          <!-- Activity will be populated by JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <!-- STUDENTS TAB -->
+    <div id="students" class="tab">
+      <div class="card">
+        <h2 class="card-title">צפייה בתלמיד ספציפי</h2>
+        <div class="form-group">
+          <label for="studentViewSelect">בחר תלמיד לצפייה מפורטת</label>
+          <select id="studentViewSelect" onchange="showStudentDetails()">
+            <option value="">בחר תלמיד</option>
+          </select>
+        </div>
+        <div id="studentDetailsSummary"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" id="studentFormTitle">הוסף תלמיד חדש</h2>
+        <form id="studentForm" onsubmit="saveStudent(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="studentName">שם התלמיד *</label>
+              <input type="text" id="studentName" required placeholder="הזן שם מלא" aria-required="true">
+            </div>
+            <div class="form-group">
+              <label for="studentAge">גיל</label>
+              <input type="number" id="studentAge" min="5" max="25" placeholder="הזן גיל">
+            </div>
+            <div class="form-group">
+              <label for="studentClass">כיתה</label>
+              <input type="text" id="studentClass" placeholder='למשל: י"ב'>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="studentPrice">מחיר שיעור (₪) *</label>
+              <input type="number" id="studentPrice" required min="0" max="10000" step="5" value="100" placeholder="מחיר ברירת מחדל" aria-required="true">
+            </div>
+            <div class="form-group">
+              <label for="studentPhone">טלפון</label>
+              <input type="tel" id="studentPhone" placeholder="050-1234567">
+            </div>
+            <div class="form-group">
+              <label for="studentEmail">אימייל</label>
+              <input type="email" id="studentEmail" placeholder="email@example.com">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="studentNotes">הערות</label>
+            <textarea id="studentNotes" rows="3" placeholder="הערות נוספות על התלמיד..."></textarea>
+          </div>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-success">
+              💾 שמור תלמיד
+            </button>
+            <button type="button" class="btn btn-warning" id="cancelStudentBtn" onclick="cancelStudentEdit()" style="display: none;">
+              ביטול עריכה
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">רשימת תלמידים</h2>
+        <div class="search-filter-bar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="studentSearch" placeholder="חפש תלמיד לפי שם, טלפון או הערות..." oninput="filterStudents()" aria-label="חיפוש תלמידים">
+          </div>
+        </div>
+        <div id="studentsListContainer">
+          <div class="table-container">
+            <table role="grid" aria-label="רשימת תלמידים">
+              <thead>
+                <tr role="row">
+                  <th role="columnheader">
+                    <button class="sort-btn" onclick="sortStudents('name')">
+                      שם התלמיד
+                      <span class="sort-icon">↕</span>
+                    </button>
+                  </th>
+                  <th role="columnheader">גיל</th>
+                  <th role="columnheader">כיתה</th>
+                  <th role="columnheader">מחיר שיעור</th>
+                  <th role="columnheader">טלפון</th>
+                  <th role="columnheader">מספר שיעורים</th>
+                  <th role="columnheader">פעולות</th>
+                </tr>
+              </thead>
+              <tbody id="studentsTableBody">
+                <!-- Students will be populated by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LESSONS TAB -->
+    <div id="lessons" class="tab">
+      <div class="card">
+        <h2 class="card-title">צפייה בתלמיד ספציפי</h2>
+        <div class="form-group">
+          <label for="lessonViewSelect">בחר תלמיד לצפייה מפורטת בשיעורים</label>
+          <select id="lessonViewSelect" onchange="showStudentLessons()">
+            <option value="">בחר תלמיד</option>
+          </select>
+        </div>
+        <div id="studentLessonsSummary"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title" id="lessonFormTitle">הוסף שיעור חדש</h2>
+        <form id="lessonForm" onsubmit="saveLesson(event)">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="lessonStudent">תלמיד *</label>
+              <select id="lessonStudent" required onchange="updateLessonPrice()" aria-required="true">
+                <option value="">בחר תלמיד</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="lessonTopic">נושא השיעור *</label>
+              <input type="text" id="lessonTopic" required placeholder="למשל: אלגברה, אנגלית" aria-required="true">
+            </div>
+            <div class="form-group">
+              <label for="lessonDate">תאריך *</label>
+              <input type="date" id="lessonDate" required aria-required="true">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="lessonTime">שעת התחלה</label>
+              <input type="time" id="lessonTime">
+            </div>
+            <div class="form-group">
+              <label for="lessonDuration">משך השיעור (דקות)</label>
+              <input type="number" id="lessonDuration" min="30" max="180" step="15" value="45">
+            </div>
+            <div class="form-group">
+              <label for="lessonCost">עלות השיעור (₪) *</label>
+              <input type="number" id="lessonCost" required min="0" max="10000" step="5" value="0" aria-required="true">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="lessonRating">דירוג השיעור</label>
+              <select id="lessonRating">
+                <option value="">ללא דירוג</option>
+                <option value="1">⭐ 1 - לא טוב</option>
+                <option value="2">⭐⭐ 2 - בסיסי</option>
+                <option value="3">⭐⭐⭐ 3 - טוב</option>
+                <option value="4">⭐⭐⭐⭐ 4 - מצוין</option>
+                <option value="5">⭐⭐⭐⭐⭐ 5 - מושלם</option>
+              </select>
+            </div>
+            <div class="form-group" style="display: flex; align-items: flex-end;">
+              <label style="display: flex; align-items: center; cursor: pointer; margin-bottom: 0; padding: 12px 0;">
+                <input type="checkbox" id="lessonPaid" style="width: auto; min-height: auto; margin-left: 8px;">
+                <span>השיעור שולם</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="lessonNotes">הערות על השיעור</label>
+            <textarea id="lessonNotes" rows="3" placeholder="הערות נוספות על השיעור..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="lessonHomework">שיעורי בית</label>
+            <textarea id="lessonHomework" rows="3" placeholder="תרגילים או משימות לבית - למשל: עמודים 45-50, תרגילים 1-8"></textarea>
+          </div>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-success">
+              💾 שמור שיעור
+            </button>
+            <button type="button" class="btn btn-warning" id="cancelLessonBtn" onclick="cancelLessonEdit()" style="display: none;">
+              ביטול עריכה
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">רשימת שיעורים</h2>
+        <div class="search-filter-bar">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="lessonSearch" placeholder="חפש שיעור לפי תלמיד, נושא או הערות..." oninput="filterLessons()" aria-label="חיפוש שיעורים">
+          </div>
+          <div class="filter-group">
+            <label for="lessonFilter">סינון</label>
+            <select id="lessonFilter" onchange="filterLessons()">
+              <option value="">כל השיעורים</option>
+              <option value="paid">שיעורים ששולמו</option>
+              <option value="unpaid">שיעורים שלא שולמו</option>
+              <option value="thisweek">השבוע</option>
+              <option value="thismonth">החודש</option>
+              <option value="rated">עם דירוג</option>
+            </select>
+          </div>
+          <button class="btn btn-sm btn-secondary" onclick="toggleAdvancedFilters()">
+            🔍 סינון מתקדם
+          </button>
+        </div>
+
+        <div id="advancedFilters" class="advanced-filters">
+          <h3 style="margin-bottom: 16px; font-size: 1rem;">סינון מתקדם</h3>
+          <div class="form-row">
+            <div class="filter-group">
+              <label>תלמיד</label>
+              <select id="filterStudent">
+                <option value="">כל התלמידים</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label>תאריך מ:</label>
+              <input type="date" id="filterDateFrom">
+            </div>
+            <div class="filter-group">
+              <label>תאריך עד:</label>
+              <input type="date" id="filterDateTo">
+            </div>
+          </div>
+          <div class="filter-actions">
+            <button class="btn btn-sm" onclick="applyAdvancedFilters()">החל סינון</button>
+            <button class="btn btn-sm btn-secondary" onclick="clearAdvancedFilters()">נקה הכל</button>
+          </div>
+        </div>
+
+        <div id="lessonsList">
+          <!-- Lessons will be populated by JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <!-- CALENDAR TAB -->
+    <div id="calendar" class="tab">
+      <div class="card">
+        <h2 class="card-title">יומן שיעורים</h2>
+        
+        <div class="calendar-controls">
+          <button class="btn btn-sm active" id="monthViewBtn" onclick="setCalendarView('month')">חודשי</button>
+          <button class="btn btn-sm" id="weekViewBtn" onclick="setCalendarView('week')">שבועי</button>
+          <button class="btn btn-sm" id="agendaViewBtn" onclick="setCalendarView('agenda')">רשימה</button>
+          <button class="btn btn-sm btn-success" onclick="quickAddLesson()">הוסף מהר</button>
+        </div>
+        
+        <div class="calendar-nav">
+          <button class="btn" onclick="navigateCalendar(-1)" aria-label="חודש קודם">▶קודם</button>
+          <div class="calendar-title" id="calendarTitle"></div>
+          <button class="btn" onclick="navigateCalendar(1)" aria-label="חודש הבא">◀הבא</button>
+          <button class="btn btn-secondary" onclick="goToToday()">היום</button>
+        </div>
+
+        <div id="calendarContainer">
+          <!-- Calendar will be populated by JavaScript -->
+        </div>
+      </div>
+    </div>
+
+    <!-- PAYMENTS TAB -->
+    <div id="payments" class="tab">
+      <div class="card">
+        <h2 class="card-title">שיעורים שממתינים לתשלום</h2>
+        <div id="unpaidLessonsList">
+          <!-- Unpaid lessons will be populated by JavaScript -->
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">ניתוח תשלומים</h2>
+        <div class="form-group">
+          <label for="paymentStudent">בחר תלמיד לניתוח מפורט</label>
+          <select id="paymentStudent" onchange="showPaymentSummary()">
+            <option value="">בחר תלמיד</option>
+          </select>
+        </div>
+        <div id="paymentSummary"></div>
+      </div>
+      
+      <div class="stats-grid" id="paymentStats">
+        <!-- Payment stats will be populated by JavaScript -->
+      </div>
+    </div>
+
+    <!-- REPORTS TAB -->
+    <div id="reports" class="tab">
+      <div class="card">
+        <h2 class="card-title">דוחות וניתוח נתונים</h2>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-bottom: 32px;">
+          <button class="btn" onclick="exportToCSV()">📄 ייצוא ל-CSV</button>
+          <button class="btn btn-success" onclick="window.print()">🖨️ הדפסת דוח</button>
+          <button class="btn btn-warning" onclick="backupData()">💾 גיבוי נתונים</button>
+        </div>
+        
+        <div class="stats-grid" id="reportStats">
+          <!-- Report stats will be populated by JavaScript -->
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="card">
+        <h2 class="card-title">ניתוח גרפי</h2>
+        
+        <!-- Monthly Income Chart -->
+        <div style="margin-bottom: 48px;">
+          <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">הכנסות חודשיות</h3>
+          <div style="position: relative; height: 300px;">
+            <canvas id="monthlyIncomeChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Payment Status Chart -->
+        <div style="margin-bottom: 48px;">
+          <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">התפלגות תשלומים</h3>
+          <div style="position: relative; height: 300px; max-width: 400px; margin: 0 auto;">
+            <canvas id="paymentStatusChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Lessons Over Time Chart -->
+        <div style="margin-bottom: 48px;">
+          <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">מגמת שיעורים לאורך זמן</h3>
+          <div style="position: relative; height: 300px;">
+            <canvas id="lessonsOverTimeChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Income by Student Chart -->
+        <div>
+          <h3 style="font-size: 1.125rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">הכנסות לפי תלמיד</h3>
+          <div style="position: relative; height: 400px;">
+            <canvas id="incomeByStudentChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK ADD MODAL -->
+  <div id="quickAddModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>הוסף שיעור מהר</h3>
+        <button class="modal-close" onclick="closeQuickAdd()" aria-label="סגור">&times;</button>
+      </div>
+      <form id="quickAddForm" onsubmit="saveQuickLesson(event)">
+        <div class="form-group">
+          <label for="quickStudent">תלמיד *</label>
+          <select id="quickStudent" required>
+            <option value="">בחר תלמיד</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="quickTopic">נושא *</label>
+          <input type="text" id="quickTopic" required placeholder="נושא השיעור">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="quickDate">תאריך *</label>
+            <input type="date" id="quickDate" required>
+          </div>
+          <div class="form-group">
+            <label for="quickTime">שעה *</label>
+            <input type="time" id="quickTime" required value="16:00">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="quickNotes">הערות</label>
+          <textarea id="quickNotes" rows="2" placeholder="הערות על השיעור (אופציונלי)"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="quickHomework">שיעורי בית</label>
+          <textarea id="quickHomework" rows="2" placeholder="שיעורי בית (אופציונלי)"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-success">שמור</button>
+          <button type="button" class="btn btn-secondary" onclick="closeQuickAdd()">ביטול</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LESSON DETAILS MODAL -->
+  <div id="lessonDetailsModal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>פרטי השיעור</h3>
+        <button class="modal-close" onclick="closeLessonDetails()" aria-label="סגור">&times;</button>
+      </div>
+      <div id="lessonDetailsContent"></div>
+      <div class="modal-actions">
+        <button id="editLessonBtn" class="btn btn-warning">ערוך שיעור</button>
+        <button id="togglePaymentBtn" class="btn">החלף סטטוס תשלום</button>
+        <button class="btn btn-secondary" onclick="closeLessonDetails()">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNPAID LESSONS MODAL -->
+  <div id="unpaidLessonsModal" class="modal">
+    <div class="modal-content" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3>שיעורים שממתינים לתשלום</h3>
+        <button class="modal-close" onclick="closeUnpaidLessons()" aria-label="סגור">&times;</button>
+      </div>
+      <div id="unpaidLessonsContent"></div>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeUnpaidLessons()">סגור</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===== CONFIGURATION =====
+    const JSONBIN_API_KEY = '$2a$10$YUN2FR4NN4cy.vgbl6m1butAcjPxjWuYWnjoGSD3v343xmBMElbIi';
+    const JSONBIN_BIN_ID = '689397feae596e708fc35d9c';
+
+    // ===== GLOBAL STATE =====
+    let students = [];
+    let lessons = [];
+    let currentEditingStudent = null;
+    let currentEditingLesson = null;
+    let currentCalendarDate = new Date();
+    let calendarView = 'month';
+    let currentSort = { column: null, direction: 'asc' };
+
+    // ===== UNDO MANAGER =====
+    const UndoManager = {
+      stack: [],
+      maxSize: 10,
+      
+      push(action) {
+        this.stack.push({
+          ...action,
+          timestamp: Date.now()
+        });
+        
+        if (this.stack.length > this.maxSize) {
+          this.stack.shift();
+        }
+        
+        this.showUndoNotification(action);
+      },
+      
+      undo() {
+        const action = this.stack.pop();
+        if (!action) return;
+        
+        switch(action.type) {
+          case 'delete_student':
+            students.splice(action.data.index, 0, action.data.student);
+            break;
+          case 'delete_lesson':
+            lessons.push(action.data);
+            break;
+        }
+        
+        saveData();
+        updateViews('students', 'lessons', 'dashboard', 'selects');
+        showNotification('הפעולה בוטלה', 'info');
+      },
+      
+      showUndoNotification(action) {
+        const message = action.type === 'delete_student' 
+          ? `התלמיד "${action.data.student.name}" נמחק`
+          : 'השיעור נמחק';
+          
+        const notificationDiv = document.getElementById('notification');
+        notificationDiv.innerHTML = `
+          ${message}
+          <button class="undo-btn" onclick="UndoManager.undo()">ביטול</button>
+        `;
+        notificationDiv.className = 'notification warning show';
+        
+        setTimeout(() => {
+          notificationDiv.classList.remove('show');
+        }, 5000);
+      }
+    };
+
+    // ===== UTILITIES =====
+    function debounce(func, wait) {
+      let timeout;
+      return function executedFunction(...args) {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => func.apply(this, args), wait);
+      };
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    const DateFormatter = {
+      short: (date) => new Date(date).toLocaleDateString('he-IL'),
+      long: (date) => new Date(date).toLocaleDateString('he-IL', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      }),
+      iso: (date) => new Date(date).toISOString().split('T')[0]
+    };
+
+    function showNotification(message, type = 'info') {
+      const notification = document.getElementById('notification');
+      notification.innerHTML = message;
+      notification.className = `notification ${type} show`;
+      
+      setTimeout(() => {
+        notification.classList.remove('show');
+      }, 4000);
+    }
+
+    // ===== DATA MANAGEMENT =====
+    function saveData() {
+      try {
+        localStorage.setItem('tutoring_students', JSON.stringify(students));
+        localStorage.setItem('tutoring_lessons', JSON.stringify(lessons));
+        saveToJSONBin();
+      } catch (error) {
+        console.error('Error saving data:', error);
+        showNotification('שגיאה בשמירת נתונים', 'error');
+      }
+    }
+
+    async function saveToJSONBin() {
+      try {
+        const data = {
+          students: students,
+          lessons: lessons,
+          lastUpdated: new Date().toISOString()
+        };
+
+        document.getElementById('syncStatus').textContent = 'מסנכרן...';
+        document.getElementById('syncStatus').className = 'sync-status syncing';
+
+        // דחיסת הנתונים לפני שליחה
+        const jsonString = JSON.stringify(data);
+        const compressed = LZString.compressToUTF16(jsonString);
+        
+        const payload = {
+          compressed: true,
+          data: compressed,
+          originalSize: jsonString.length,
+          compressedSize: compressed.length
+        };
+
+        const payloadString = JSON.stringify(payload);
+        const sizeKB = (payloadString.length / 1024).toFixed(1);
+        console.log(`Syncing data: ${sizeKB}KB (compressed from ${(jsonString.length/1024).toFixed(1)}KB)`);
+
+        const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': JSONBIN_API_KEY
+          },
+          body: payloadString
+        });
+
+        if (response.ok) {
+          document.getElementById('syncStatus').textContent = 'מסונכרן ✓';
+          document.getElementById('syncStatus').className = 'sync-status';
+          console.log('Sync successful');
+        } else {
+          const errorText = await response.text();
+          console.error('Sync failed:', response.status, errorText);
+          
+          if (response.status === 413 || errorText.includes('size') || errorText.includes('limit')) {
+            document.getElementById('syncStatus').textContent = 'נתונים גדולים מדי';
+            showNotification('⚠️ הנתונים גדולים מדי לסנכרון בענן. הנתונים נשמרים מקומית בלבד.', 'warning');
+          } else {
+            document.getElementById('syncStatus').textContent = 'שגיאה בסנכרון';
+          }
+          document.getElementById('syncStatus').className = 'sync-status error';
+        }
+      } catch (error) {
+        console.error('Error syncing:', error);
+        document.getElementById('syncStatus').textContent = 'לא מחובר';
+        document.getElementById('syncStatus').className = 'sync-status error';
+      }
+    }
+
+    async function loadData() {
+      try {
+        const response = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest`, {
+          headers: { 'X-Master-Key': JSONBIN_API_KEY }
+        });
+
+        if (response.ok) {
+          const responseData = await response.json();
+          let data;
+          
+          // בדיקה אם הנתונים דחוסים
+          if (responseData.record.compressed && responseData.record.data) {
+            // פריסת נתונים דחוסים
+            const decompressed = LZString.decompressFromUTF16(responseData.record.data);
+            data = JSON.parse(decompressed);
+            console.log(`Loaded compressed data: ${responseData.record.compressedSize} -> ${responseData.record.originalSize} bytes`);
+          } else if (responseData.record.students) {
+            // תאימות אחורה - נתונים לא דחוסים
+            data = responseData.record;
+            console.log('Loaded uncompressed data (legacy format)');
+          }
+          
+          if (data) {
+            if (data.students) students = data.students;
+            if (data.lessons) lessons = data.lessons;
+            console.log(`Loaded ${students.length} students and ${lessons.length} lessons from cloud`);
+            return;
+          }
+        }
+      } catch (error) {
+        console.warn('Cloud load failed, trying localStorage:', error.message);
+      }
+
+      try {
+        const savedStudents = localStorage.getItem('tutoring_students');
+        const savedLessons = localStorage.getItem('tutoring_lessons');
+        
+        if (savedStudents) students = JSON.parse(savedStudents);
+        if (savedLessons) lessons = JSON.parse(savedLessons);
+        console.log(`Loaded ${students.length} students and ${lessons.length} lessons from localStorage`);
+      } catch (error) {
+        console.error('Error loading data:', error);
+      }
+
+      if (students.length === 0 && lessons.length === 0) {
+        initSampleData();
+      }
+    }
+
+    function initSampleData() {
+      students = [
+        { 
+          name: 'יוסי כהן', 
+          age: 15, 
+          class: 'י', 
+          price: 120, 
+          phone: '050-1234567',
+          email: 'yossi@example.com',
+          notes: 'תלמיד מוכשר במתמטיקה'
+        }
+      ];
+
+      const today = new Date();
+      lessons = [
+        {
+          id: Date.now(),
+          studentName: 'יוסי כהן',
+          topic: 'מתמטיקה',
+          date: today.toISOString().split('T')[0],
+          time: '16:00',
+          duration: 60,
+          cost: 120,
+          rating: 4,
+          paid: true,
+          notes: 'שיעור מצוין',
+          homework: 'עמודים 45-48',
+          createdAt: new Date().toISOString()
+        }
+      ];
+
+      saveData();
+    }
+
+    // ===== VIEW UPDATES =====
+    function updateViews(...viewNames) {
+      const updates = {
+        dashboard: updateDashboard,
+        students: updateStudentsView,
+        lessons: updateLessonsView,
+        payments: updatePaymentsView,
+        reports: updateReportsView,
+        selects: updateSelects,
+        calendar: updateCalendar
+      };
+      
+      if (viewNames.length === 0) {
+        Object.values(updates).forEach(fn => fn());
+      } else {
+        viewNames.forEach(name => updates[name]?.());
+      }
+    }
+
+    function updateSelects() {
+      const selects = ['lessonStudent', 'paymentStudent', 'studentViewSelect', 'lessonViewSelect', 'quickStudent', 'filterStudent'];
+      
+      selects.forEach(selectId => {
+        const select = document.getElementById(selectId);
+        if (!select) return;
+        
+        const currentValue = select.value;
+        const firstOption = select.querySelector('option:first-child');
+        select.innerHTML = '';
+        if (firstOption) select.appendChild(firstOption.cloneNode(true));
+        
+        const sortedStudents = [...students].sort((a, b) => 
+          a.name.localeCompare(b.name, 'he')
+        );
+        
+        sortedStudents.forEach(student => {
+          const option = document.createElement('option');
+          option.value = student.name;
+          option.textContent = student.name;
+          select.appendChild(option);
+        });
+        
+        if (currentValue && students.find(s => s.name === currentValue)) {
+          select.value = currentValue;
+        }
+      });
+    }
+
+    function updateDashboard() {
+      const totalStudents = students.length;
+      const totalLessons = lessons.length;
+      const totalIncome = lessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const pendingAmount = lessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+      
+      // חישוב הכנסה שבועית (ראשון-שישי)
+      const now = new Date();
+      const dayOfWeek = now.getDay(); // 0 = ראשון, 6 = שבת
+      
+      // מצא את יום ראשון של השבוע הנוכחי
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - dayOfWeek);
+      startOfWeek.setHours(0, 0, 0, 0);
+      
+      // יום שישי של השבוע הנוכחי
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 5); // 5 ימים אחרי ראשון = שישי
+      endOfWeek.setHours(23, 59, 59, 999);
+      
+      const weeklyLessons = lessons.filter(l => {
+        const lessonDate = new Date(l.date);
+        return lessonDate >= startOfWeek && lessonDate <= endOfWeek;
+      });
+      
+      const weeklyIncomePaid = weeklyLessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const weeklyIncomeUnpaid = weeklyLessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const weeklyIncomeTotal = weeklyIncomePaid + weeklyIncomeUnpaid;
+      
+      const dashboardStats = document.getElementById('dashboardStats');
+      dashboardStats.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">👥</div>
+          </div>
+          <div class="stat-number">${totalStudents}</div>
+          <div class="stat-label">תלמידים במערכת</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">📚</div>
+          </div>
+          <div class="stat-number">${totalLessons}</div>
+          <div class="stat-label">סך השיעורים</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">💰</div>
+          </div>
+          <div class="stat-number">${totalIncome.toLocaleString()}₪</div>
+          <div class="stat-label">סך הכנסות</div>
+        </div>
+        <div class="stat-card clickable" onclick="showUnpaidLessons()" style="border-right: 4px solid var(--danger-500);">
+          <div class="stat-header">
+            <div class="stat-icon">⏰</div>
+          </div>
+          <div class="stat-number">${pendingAmount.toLocaleString()}₪</div>
+          <div class="stat-label">ממתין לתשלום</div>
+          <div style="margin-top: 8px; font-size: 0.75rem; color: var(--danger-600); font-weight: 600;">לחץ לצפייה בפרטים</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">📅</div>
+          </div>
+          <div class="stat-number">${weeklyIncomeTotal.toLocaleString()}₪</div>
+          <div class="stat-label">הכנסה שבועית (א׳-ו׳)</div>
+          <div style="margin-top: 8px; padding: 8px; background: var(--gray-50); border-radius: 8px; font-size: 0.75rem;">
+            <div style="color: var(--success-600); font-weight: 600;">✓ שולם: ${weeklyIncomePaid.toLocaleString()}₪</div>
+            <div style="color: var(--danger-600); font-weight: 600;">⏳ ממתין: ${weeklyIncomeUnpaid.toLocaleString()}₪</div>
+            <div style="color: var(--gray-600); margin-top: 4px;">${weeklyLessons.length} שיעורים השבוע</div>
+          </div>
+        </div>
+      `;
+      
+      const recentLessons = lessons
+        .sort((a, b) => new Date(b.date) - new Date(a.date))
+        .slice(0, 5);
+      
+      const recentActivity = document.getElementById('recentActivity');
+      if (recentLessons.length === 0) {
+        recentActivity.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📚</div>
+            <h3 class="empty-title">אין פעילות אחרונה</h3>
+            <p class="empty-description">התחל על ידי הוספת השיעור הראשון שלך</p>
+            <button class="btn btn-success" onclick="showTab('lessons', document.querySelectorAll('.nav-btn')[2])">
+              הוסף שיעור ראשון
+            </button>
+          </div>
+        `;
+      } else {
+        recentActivity.innerHTML = recentLessons.map(lesson => `
+          <div class="lesson-item ${lesson.paid ? 'paid' : 'unpaid'}" onclick="showLessonDetails(${lesson.id})" style="cursor: pointer;">
+            <div class="lesson-header">
+              <div>
+                <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                <div class="lesson-details">
+                  <span>👤 ${escapeHtml(lesson.studentName)}</span>
+                  <span>•</span>
+                  <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                  ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                </div>
+              </div>
+              <div class="lesson-price ${lesson.paid ? 'paid' : 'unpaid'}">
+                ${lesson.cost}₪
+                <div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function updateStudentsView() {
+      const tbody = document.getElementById('studentsTableBody');
+      const container = document.getElementById('studentsListContainer');
+      
+      if (students.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">👥</div>
+            <h3 class="empty-title">עדיין אין תלמידים</h3>
+            <p class="empty-description">התחל על ידי הוספת התלמיד הראשון שלך</p>
+            <button class="btn btn-success" onclick="document.getElementById('studentName').focus()">
+              הוסף תלמיד ראשון
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = `
+        <div class="table-container">
+          <table role="grid">
+            <thead>
+              <tr>
+                <th><button class="sort-btn" onclick="sortStudents('name')">שם התלמיד <span class="sort-icon">↕</span></button></th>
+                <th>גיל</th>
+                <th>כיתה</th>
+                <th>מחיר שיעור</th>
+                <th>טלפון</th>
+                <th>מספר שיעורים</th>
+                <th>פעולות</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody"></tbody>
+          </table>
+        </div>
+      `;
+      
+      const newTbody = document.getElementById('studentsTableBody');
+      newTbody.innerHTML = students.map((student, index) => {
+        const lessonsCount = lessons.filter(l => l.studentName === student.name).length;
+        return `
+          <tr>
+            <td><strong>${escapeHtml(student.name)}</strong></td>
+            <td>${student.age || 'לא צוין'}</td>
+            <td>${escapeHtml(student.class) || 'לא צוין'}</td>
+            <td>${student.price}₪</td>
+            <td>${student.phone ? `<a href="tel:${student.phone}">${student.phone}</a>` : 'לא צוין'}</td>
+            <td><strong style="color: var(--primary-600);">${lessonsCount}</strong></td>
+            <td>
+              <button class="btn btn-sm btn-warning" onclick="editStudent(${index})" aria-label="ערוך תלמיד">✏️</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteStudent(${index})" aria-label="מחק תלמיד">🗑️</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateLessonsView() {
+      const container = document.getElementById('lessonsList');
+      
+      if (lessons.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📚</div>
+            <h3 class="empty-title">עדיין אין שיעורים</h3>
+            <p class="empty-description">התחל על ידי הוספת השיעור הראשון שלך</p>
+            <button class="btn btn-success" onclick="document.getElementById('lessonStudent').focus()">
+              הוסף שיעור ראשון
+            </button>
+          </div>
+        `;
+        return;
+      }
+      
+      const sortedLessons = [...lessons].sort((a, b) => new Date(b.date) - new Date(a.date));
+      
+      container.innerHTML = sortedLessons.map(lesson => `
+        <div class="lesson-item ${lesson.paid ? 'paid' : 'unpaid'}" data-date="${lesson.date}">
+          <div class="lesson-header">
+            <div>
+              <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+              <div class="lesson-details">
+                <span>👤 ${escapeHtml(lesson.studentName)}</span>
+                <span>•</span>
+                <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                <span>• ⏱️ ${lesson.duration || 60} דק</span>
+                ${lesson.rating ? `<span>• ${'⭐'.repeat(lesson.rating)}</span>` : ''}
+              </div>
+            </div>
+            <div class="lesson-price ${lesson.paid ? 'paid' : 'unpaid'}">
+              ${lesson.cost}₪
+              <div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div>
+            </div>
+          </div>
+          <div class="lesson-actions">
+            <button class="btn btn-sm btn-warning" onclick="editLesson(${lesson.id})">✏️ ערוך</button>
+            <button class="btn btn-sm ${lesson.paid ? 'btn-secondary' : 'btn-success'}" onclick="togglePayment(${lesson.id})">
+              ${lesson.paid ? 'ביטול תשלום' : '💰 סמן כשולם'}
+            </button>
+            <button class="btn btn-sm btn-danger" onclick="deleteLesson(${lesson.id})">🗑️ מחק</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updatePaymentsView() {
+      const totalIncome = lessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const pendingAmount = lessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+      
+      const paymentStats = document.getElementById('paymentStats');
+      paymentStats.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">💰</div>
+          </div>
+          <div class="stat-number">${totalIncome.toLocaleString()}₪</div>
+          <div class="stat-label">סך הכנסות</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">⏰</div>
+          </div>
+          <div class="stat-number">${pendingAmount.toLocaleString()}₪</div>
+          <div class="stat-label">סך ממתין</div>
+        </div>
+      `;
+      
+      // עדכון רשימת שיעורים שלא שולמו
+      const unpaidLessons = lessons.filter(l => !l.paid)
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+      
+      const unpaidList = document.getElementById('unpaidLessonsList');
+      
+      if (unpaidLessons.length === 0) {
+        unpaidList.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">✅</div>
+            <h3 class="empty-title">כל השיעורים שולמו!</h3>
+            <p class="empty-description">מעולה! אין שיעורים שממתינים לתשלום כרגע</p>
+          </div>
+        `;
+      } else {
+        const totalUnpaid = unpaidLessons.reduce((sum, l) => sum + l.cost, 0);
+        
+        // קיבוץ לפי תלמיד
+        const byStudent = {};
+        unpaidLessons.forEach(lesson => {
+          if (!byStudent[lesson.studentName]) {
+            byStudent[lesson.studentName] = [];
+          }
+          byStudent[lesson.studentName].push(lesson);
+        });
+        
+        unpaidList.innerHTML = `
+          <div style="background: var(--danger-50); padding: 20px; border-radius: 12px; border-right: 4px solid var(--danger-500); margin-bottom: 24px; cursor: pointer;" onclick="showUnpaidLessons()">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+              <div>
+                <div style="font-size: 0.875rem; color: var(--gray-600); margin-bottom: 4px;">סך הכל ממתין לתשלום</div>
+                <div style="font-size: 2rem; font-weight: 700; color: var(--danger-600);">${totalUnpaid.toLocaleString()}₪</div>
+              </div>
+              <div>
+                <div style="font-size: 0.875rem; color: var(--gray-600); margin-bottom: 4px;">מספר שיעורים</div>
+                <div style="font-size: 2rem; font-weight: 700; color: var(--danger-600);">${unpaidLessons.length}</div>
+              </div>
+            </div>
+            <div style="margin-top: 8px; font-size: 0.75rem; color: var(--danger-600); font-weight: 600; text-align: center;">לחץ לצפייה בכל השיעורים שלא שולמו</div>
+          </div>
+          
+          <div style="margin-bottom: 24px;">
+            <h3 style="font-size: 1rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">פירוט לפי תלמיד (לחץ לצפייה בשיעורים)</h3>
+            <div class="stats-grid">
+              ${Object.keys(byStudent).map(studentName => {
+                const studentLessons = byStudent[studentName];
+                const studentTotal = studentLessons.reduce((sum, l) => sum + l.cost, 0);
+                return `
+                  <div class="stat-card clickable" onclick="showUnpaidLessons('${escapeHtml(studentName)}')" style="border-right: 4px solid var(--danger-500); cursor: pointer;">
+                    <div class="stat-number" style="color: var(--danger-600);">${studentTotal.toLocaleString()}₪</div>
+                    <div class="stat-label">${escapeHtml(studentName)}</div>
+                    <div style="font-size: 0.75rem; color: var(--gray-600); margin-top: 4px;">${studentLessons.length} שיעורים</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          
+          <h3 style="font-size: 1rem; font-weight: 600; color: var(--gray-700); margin-bottom: 16px;">כל השיעורים שלא שולמו</h3>
+          <div style="max-height: 600px; overflow-y: auto;">
+            ${unpaidLessons.map(lesson => `
+              <div class="lesson-item unpaid" style="margin-bottom: 12px;">
+                <div class="lesson-header">
+                  <div style="flex: 1;">
+                    <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                    <div class="lesson-details">
+                      <span>👤 ${escapeHtml(lesson.studentName)}</span>
+                      <span>•</span>
+                      <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                      ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                      <span>• ⏱️ ${lesson.duration || 60} דק</span>
+                    </div>
+                  </div>
+                  <div class="lesson-price unpaid">
+                    ${lesson.cost}₪
+                    <div class="lesson-status">לא שולם</div>
+                  </div>
+                </div>
+                <div class="lesson-actions">
+                  <button class="btn btn-sm btn-success" onclick="togglePayment(${lesson.id})">
+                    💰 סמן כשולם
+                  </button>
+                  <button class="btn btn-sm btn-warning" onclick="editLesson(${lesson.id})">
+                    ✏️ ערוך
+                  </button>
+                  <button class="btn btn-sm" onclick="showLessonDetails(${lesson.id})">
+                    👁️ פרטים
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    function updateReportsView() {
+      const totalStudents = students.length;
+      const totalLessons = lessons.length;
+      const totalIncome = lessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const paidLessons = lessons.filter(l => l.paid).length;
+      
+      const reportStats = document.getElementById('reportStats');
+      reportStats.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">👥</div>
+          </div>
+          <div class="stat-number">${totalStudents}</div>
+          <div class="stat-label">סך תלמידים</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">📚</div>
+          </div>
+          <div class="stat-number">${totalLessons}</div>
+          <div class="stat-label">סך שיעורים</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">💰</div>
+          </div>
+          <div class="stat-number">${totalIncome.toLocaleString()}₪</div>
+          <div class="stat-label">סך הכנסות</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-header">
+            <div class="stat-icon">✅</div>
+          </div>
+          <div class="stat-number">${Math.round((paidLessons / Math.max(totalLessons, 1)) * 100)}%</div>
+          <div class="stat-label">אחוז תשלום</div>
+        </div>
+      `;
+      
+      // Create charts
+      createCharts();
+    }
+
+    let chartInstances = {};
+
+    function createCharts() {
+      // Destroy existing charts
+      Object.values(chartInstances).forEach(chart => {
+        if (chart) chart.destroy();
+      });
+      chartInstances = {};
+
+      if (lessons.length === 0) return;
+
+      // Chart.js RTL configuration
+      const rtlPlugin = {
+        id: 'rtl',
+        beforeInit: function(chart) {
+          chart.options.scales.x.reverse = false;
+        }
+      };
+
+      // 1. Monthly Income Chart
+      const monthlyData = {};
+      lessons.forEach(lesson => {
+        const date = new Date(lesson.date);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        if (!monthlyData[monthKey]) {
+          monthlyData[monthKey] = { paid: 0, unpaid: 0 };
+        }
+        if (lesson.paid) {
+          monthlyData[monthKey].paid += lesson.cost;
+        } else {
+          monthlyData[monthKey].unpaid += lesson.cost;
+        }
+      });
+
+      const sortedMonths = Object.keys(monthlyData).sort();
+      const monthLabels = sortedMonths.map(m => {
+        const [year, month] = m.split('-');
+        return `${month}/${year.slice(2)}`;
+      });
+
+      const ctxMonthly = document.getElementById('monthlyIncomeChart');
+      if (ctxMonthly) {
+        chartInstances.monthly = new Chart(ctxMonthly, {
+          type: 'bar',
+          data: {
+            labels: monthLabels,
+            datasets: [
+              {
+                label: 'שולם',
+                data: sortedMonths.map(m => monthlyData[m].paid),
+                backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                borderColor: 'rgba(34, 197, 94, 1)',
+                borderWidth: 2
+              },
+              {
+                label: 'ממתין',
+                data: sortedMonths.map(m => monthlyData[m].unpaid),
+                backgroundColor: 'rgba(239, 68, 68, 0.7)',
+                borderColor: 'rgba(239, 68, 68, 1)',
+                borderWidth: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top',
+                rtl: true,
+                labels: {
+                  font: { size: 14 },
+                  padding: 15
+                }
+              },
+              tooltip: {
+                rtl: true,
+                callbacks: {
+                  label: function(context) {
+                    return context.dataset.label + ': ' + context.parsed.y.toLocaleString() + '₪';
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                stacked: true,
+                grid: { display: false }
+              },
+              y: {
+                stacked: true,
+                beginAtZero: true,
+                ticks: {
+                  callback: function(value) {
+                    return value.toLocaleString() + '₪';
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // 2. Payment Status Pie Chart
+      const paidTotal = lessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const unpaidTotal = lessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+
+      const ctxPie = document.getElementById('paymentStatusChart');
+      if (ctxPie) {
+        chartInstances.pie = new Chart(ctxPie, {
+          type: 'doughnut',
+          data: {
+            labels: ['שולם', 'ממתין לתשלום'],
+            datasets: [{
+              data: [paidTotal, unpaidTotal],
+              backgroundColor: [
+                'rgba(34, 197, 94, 0.7)',
+                'rgba(239, 68, 68, 0.7)'
+              ],
+              borderColor: [
+                'rgba(34, 197, 94, 1)',
+                'rgba(239, 68, 68, 1)'
+              ],
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'bottom',
+                rtl: true,
+                labels: {
+                  font: { size: 14 },
+                  padding: 15
+                }
+              },
+              tooltip: {
+                rtl: true,
+                callbacks: {
+                  label: function(context) {
+                    const total = paidTotal + unpaidTotal;
+                    const percentage = ((context.parsed / total) * 100).toFixed(1);
+                    return context.label + ': ' + context.parsed.toLocaleString() + '₪ (' + percentage + '%)';
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // 3. Lessons Over Time (Line Chart)
+      const lessonsByMonth = {};
+      lessons.forEach(lesson => {
+        const date = new Date(lesson.date);
+        const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        lessonsByMonth[monthKey] = (lessonsByMonth[monthKey] || 0) + 1;
+      });
+
+      const sortedLessonMonths = Object.keys(lessonsByMonth).sort();
+      const lessonMonthLabels = sortedLessonMonths.map(m => {
+        const [year, month] = m.split('-');
+        return `${month}/${year.slice(2)}`;
+      });
+
+      const ctxLine = document.getElementById('lessonsOverTimeChart');
+      if (ctxLine) {
+        chartInstances.line = new Chart(ctxLine, {
+          type: 'line',
+          data: {
+            labels: lessonMonthLabels,
+            datasets: [{
+              label: 'מספר שיעורים',
+              data: sortedLessonMonths.map(m => lessonsByMonth[m]),
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              borderColor: 'rgba(59, 130, 246, 1)',
+              borderWidth: 3,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 5,
+              pointBackgroundColor: 'rgba(59, 130, 246, 1)',
+              pointBorderColor: '#fff',
+              pointBorderWidth: 2,
+              pointHoverRadius: 7
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                display: true,
+                position: 'top',
+                rtl: true,
+                labels: {
+                  font: { size: 14 },
+                  padding: 15
+                }
+              },
+              tooltip: {
+                rtl: true,
+                callbacks: {
+                  label: function(context) {
+                    return 'שיעורים: ' + context.parsed.y;
+                  }
+                }
+              }
+            },
+            scales: {
+              y: {
+                beginAtZero: true,
+                ticks: {
+                  stepSize: 1
+                }
+              },
+              x: {
+                grid: { display: false }
+              }
+            }
+          }
+        });
+      }
+
+      // 4. Income by Student (Horizontal Bar Chart)
+      const incomeByStudent = {};
+      lessons.forEach(lesson => {
+        if (!incomeByStudent[lesson.studentName]) {
+          incomeByStudent[lesson.studentName] = { paid: 0, unpaid: 0 };
+        }
+        if (lesson.paid) {
+          incomeByStudent[lesson.studentName].paid += lesson.cost;
+        } else {
+          incomeByStudent[lesson.studentName].unpaid += lesson.cost;
+        }
+      });
+
+      const studentNames = Object.keys(incomeByStudent);
+      const studentPaid = studentNames.map(name => incomeByStudent[name].paid);
+      const studentUnpaid = studentNames.map(name => incomeByStudent[name].unpaid);
+
+      const ctxStudent = document.getElementById('incomeByStudentChart');
+      if (ctxStudent) {
+        chartInstances.student = new Chart(ctxStudent, {
+          type: 'bar',
+          data: {
+            labels: studentNames,
+            datasets: [
+              {
+                label: 'שולם',
+                data: studentPaid,
+                backgroundColor: 'rgba(34, 197, 94, 0.7)',
+                borderColor: 'rgba(34, 197, 94, 1)',
+                borderWidth: 2
+              },
+              {
+                label: 'ממתין',
+                data: studentUnpaid,
+                backgroundColor: 'rgba(239, 68, 68, 0.7)',
+                borderColor: 'rgba(239, 68, 68, 1)',
+                borderWidth: 2
+              }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: {
+                position: 'top',
+                rtl: true,
+                labels: {
+                  font: { size: 14 },
+                  padding: 15
+                }
+              },
+              tooltip: {
+                rtl: true,
+                callbacks: {
+                  label: function(context) {
+                    return context.dataset.label + ': ' + context.parsed.x.toLocaleString() + '₪';
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                stacked: true,
+                beginAtZero: true,
+                ticks: {
+                  callback: function(value) {
+                    return value.toLocaleString() + '₪';
+                  }
+                }
+              },
+              y: {
+                stacked: true
+              }
+            }
+          }
+        });
+      }
+    }
+
+    // ===== TAB MANAGEMENT =====
+    function showTab(tabName, buttonElement) {
+      const currentTab = document.querySelector('.tab.active');
+      const targetTab = document.getElementById(tabName);
+      
+      if (currentTab === targetTab) return;
+      
+      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+      
+      if (targetTab) targetTab.classList.add('active');
+      if (buttonElement) buttonElement.classList.add('active');
+      
+      // Update the view for the selected tab
+      if (tabName === 'reports') {
+        updateReportsView();
+      } else {
+        updateViews(tabName);
+      }
+    }
+
+    // ===== STUDENT MANAGEMENT =====
+    function saveStudent(event) {
+      event.preventDefault();
+      
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      submitBtn.classList.add('loading');
+      submitBtn.disabled = true;
+      
+      setTimeout(() => {
+        try {
+          const name = document.getElementById('studentName').value.trim();
+          const age = parseInt(document.getElementById('studentAge').value) || null;
+          const studentClass = document.getElementById('studentClass').value.trim();
+          const price = parseFloat(document.getElementById('studentPrice').value);
+          const phone = document.getElementById('studentPhone').value.trim();
+          const email = document.getElementById('studentEmail').value.trim();
+          const notes = document.getElementById('studentNotes').value.trim();
+
+          if (!name || name.length < 2) {
+            showNotification('שם התלמיד חייב להכיל לפחות 2 תווים', 'error');
+            return;
+          }
+
+          if (!price || price <= 0 || price > 10000) {
+            showNotification('מחיר לא תקין (0-10,000)', 'error');
+            return;
+          }
+
+          const student = { name, age, class: studentClass, price, phone, email, notes };
+
+          if (currentEditingStudent !== null) {
+            students[currentEditingStudent] = student;
+            showNotification('פרטי התלמיד עודכנו בהצלחה', 'success');
+            currentEditingStudent = null;
+          } else {
+            if (students.find(s => s.name.toLowerCase() === name.toLowerCase())) {
+              showNotification('תלמיד בשם זה כבר קיים במערכת', 'error');
+              return;
+            }
+            students.push(student);
+            showNotification('תלמיד חדש נוסף בהצלחה', 'success');
+          }
+
+          clearStudentForm();
+          saveData();
+          updateViews('students', 'dashboard', 'selects');
+          
+        } catch (error) {
+          console.error('Error saving student:', error);
+          showNotification('שגיאה בשמירת התלמיד', 'error');
+        } finally {
+          submitBtn.classList.remove('loading');
+          submitBtn.disabled = false;
+        }
+      }, 500);
+    }
+
+    function editStudent(index) {
+      const student = students[index];
+      
+      document.getElementById('studentName').value = student.name;
+      document.getElementById('studentAge').value = student.age || '';
+      document.getElementById('studentClass').value = student.class || '';
+      document.getElementById('studentPrice').value = student.price;
+      document.getElementById('studentPhone').value = student.phone || '';
+      document.getElementById('studentEmail').value = student.email || '';
+      document.getElementById('studentNotes').value = student.notes || '';
+      
+      document.getElementById('studentFormTitle').textContent = 'ערוך פרטי תלמיד';
+      document.getElementById('cancelStudentBtn').style.display = 'inline-flex';
+      currentEditingStudent = index;
+      
+      document.getElementById('studentForm').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function deleteStudent(index) {
+      const student = students[index];
+      
+      if (confirm(`האם אתה בטוח שברצונך למחוק את התלמיד "${student.name}"?`)) {
+        UndoManager.push({
+          type: 'delete_student',
+          data: { student, index }
+        });
+        
+        students.splice(index, 1);
+        lessons = lessons.filter(l => l.studentName !== student.name);
+        saveData();
+        updateViews('students', 'lessons', 'dashboard', 'selects');
+      }
+    }
+
+    function cancelStudentEdit() {
+      clearStudentForm();
+      document.getElementById('studentFormTitle').textContent = 'הוסף תלמיד חדש';
+      currentEditingStudent = null;
+      showNotification('עריכת התלמיד בוטלה', 'info');
+    }
+
+    function clearStudentForm() {
+      document.getElementById('studentForm').reset();
+      document.getElementById('studentPrice').value = '100';
+      document.getElementById('cancelStudentBtn').style.display = 'none';
+    }
+
+    const debouncedFilterStudents = debounce(filterStudents, 300);
+
+    function filterStudents() {
+      const searchTerm = document.getElementById('studentSearch').value.toLowerCase();
+      const rows = document.querySelectorAll('#studentsTableBody tr');
+      
+      rows.forEach(row => {
+        const text = row.textContent.toLowerCase();
+        row.style.display = text.includes(searchTerm) ? '' : 'none';
+      });
+    }
+
+    function sortStudents(column) {
+      if (currentSort.column === column) {
+        currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        currentSort.column = column;
+        currentSort.direction = 'asc';
+      }
+      
+      students.sort((a, b) => {
+        let aVal = a[column];
+        let bVal = b[column];
+        
+        if (typeof aVal === 'string') {
+          return currentSort.direction === 'asc' 
+            ? aVal.localeCompare(bVal, 'he')
+            : bVal.localeCompare(aVal, 'he');
+        }
+        
+        return currentSort.direction === 'asc' ? aVal - bVal : bVal - aVal;
+      });
+      
+      updateViews('students');
+    }
+
+    function showStudentDetails() {
+      const studentName = document.getElementById('studentViewSelect').value;
+      const summaryDiv = document.getElementById('studentDetailsSummary');
+      
+      if (!studentName) {
+        summaryDiv.innerHTML = '';
+        return;
+      }
+      
+      const student = students.find(s => s.name === studentName);
+      if (!student) return;
+      
+      const studentLessons = lessons.filter(l => l.studentName === studentName);
+      const paid = studentLessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const unpaid = studentLessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+      
+      summaryDiv.innerHTML = `
+        <div style="margin-top: 24px; padding: 24px; background: var(--gray-50); border-radius: 16px; border: 1px solid var(--gray-200);">
+          <h3 style="margin-bottom: 16px; color: var(--gray-900);">פרטי התלמיד - ${escapeHtml(studentName)}</h3>
+          <div class="stats-grid">
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number">${studentLessons.length}</div>
+              <div class="stat-label">סך שיעורים</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--success-600);">${paid.toLocaleString()}₪</div>
+              <div class="stat-label">סך שולם</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--danger-600);">${unpaid.toLocaleString()}₪</div>
+              <div class="stat-label">ממתין לתשלום</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ===== LESSON MANAGEMENT =====
+    function updateLessonPrice() {
+      const studentName = document.getElementById('lessonStudent').value;
+      const costInput = document.getElementById('lessonCost');
+      
+      if (studentName && costInput) {
+        const student = students.find(s => s.name === studentName);
+        if (student) costInput.value = student.price;
+      }
+    }
+
+    function saveLesson(event) {
+      event.preventDefault();
+      
+      const submitBtn = event.target.querySelector('button[type="submit"]');
+      submitBtn.classList.add('loading');
+      submitBtn.disabled = true;
+      
+      setTimeout(() => {
+        try {
+          const studentName = document.getElementById('lessonStudent').value;
+          const topic = document.getElementById('lessonTopic').value.trim();
+          const date = document.getElementById('lessonDate').value;
+          const time = document.getElementById('lessonTime').value;
+          const duration = parseInt(document.getElementById('lessonDuration').value) || 45;
+          const cost = parseFloat(document.getElementById('lessonCost').value);
+          const rating = parseInt(document.getElementById('lessonRating').value) || null;
+          const paid = document.getElementById('lessonPaid').checked;
+          const notes = document.getElementById('lessonNotes').value.trim();
+          const homework = document.getElementById('lessonHomework').value.trim();
+
+          if (!studentName || !topic || !date) {
+            showNotification('נא למלא את כל השדות הנדרשים', 'error');
+            return;
+          }
+
+          if (!cost || cost < 0 || cost > 10000) {
+            showNotification('עלות לא תקינה (0-10,000)', 'error');
+            return;
+          }
+
+          const lesson = {
+            id: currentEditingLesson || Date.now() + Math.random(),
+            studentName, topic, date, time, duration, cost, rating, paid, notes, homework,
+            createdAt: new Date().toISOString()
+          };
+
+          if (currentEditingLesson) {
+            const index = lessons.findIndex(l => l.id === currentEditingLesson);
+            if (index !== -1) {
+              lessons[index] = lesson;
+              showNotification('השיעור עודכן בהצלחה', 'success');
+            }
+            currentEditingLesson = null;
+          } else {
+            lessons.push(lesson);
+            showNotification('שיעור חדש נוסף בהצלחה', 'success');
+          }
+
+          clearLessonForm();
+          saveData();
+          updateViews('lessons', 'dashboard', 'calendar', 'payments');
+          
+        } catch (error) {
+          console.error('Error saving lesson:', error);
+          showNotification('שגיאה בשמירת השיעור', 'error');
+        } finally {
+          submitBtn.classList.remove('loading');
+          submitBtn.disabled = false;
+        }
+      }, 500);
+    }
+
+    function editLesson(id) {
+      const lesson = lessons.find(l => l.id === id);
+      if (!lesson) return;
+      
+      document.getElementById('lessonStudent').value = lesson.studentName;
+      document.getElementById('lessonTopic').value = lesson.topic;
+      document.getElementById('lessonDate').value = lesson.date;
+      document.getElementById('lessonTime').value = lesson.time || '';
+      document.getElementById('lessonDuration').value = lesson.duration;
+      document.getElementById('lessonCost').value = lesson.cost;
+      document.getElementById('lessonRating').value = lesson.rating || '';
+      document.getElementById('lessonPaid').checked = lesson.paid;
+      document.getElementById('lessonNotes').value = lesson.notes || '';
+      document.getElementById('lessonHomework').value = lesson.homework || '';
+      
+      document.getElementById('lessonFormTitle').textContent = 'ערוך שיעור';
+      document.getElementById('cancelLessonBtn').style.display = 'inline-flex';
+      currentEditingLesson = id;
+      
+      showTab('lessons', document.querySelectorAll('.nav-btn')[2]);
+      setTimeout(() => {
+        document.getElementById('lessonForm').scrollIntoView({ behavior: 'smooth' });
+      }, 100);
+    }
+
+    function deleteLesson(id) {
+      const lesson = lessons.find(l => l.id === id);
+      if (!lesson) return;
+      
+      if (confirm(`האם אתה בטוח שברצונך למחוק את השיעור "${lesson.topic}"?`)) {
+        UndoManager.push({
+          type: 'delete_lesson',
+          data: lesson
+        });
+        
+        lessons = lessons.filter(l => l.id !== id);
+        saveData();
+        updateViews('lessons', 'dashboard', 'calendar', 'payments');
+      }
+    }
+
+    function togglePayment(id) {
+      const lesson = lessons.find(l => l.id === id);
+      if (!lesson) return;
+      
+      lesson.paid = !lesson.paid;
+      saveData();
+      updateViews('lessons', 'dashboard', 'payments');
+      showNotification(
+        lesson.paid ? 'השיעור סומן כשולם' : 'התשלום בוטל', 
+        'success'
+      );
+    }
+
+    function cancelLessonEdit() {
+      clearLessonForm();
+      document.getElementById('lessonFormTitle').textContent = 'הוסף שיעור חדש';
+      currentEditingLesson = null;
+      showNotification('עריכת השיעור בוטלה', 'info');
+    }
+
+    function clearLessonForm() {
+      document.getElementById('lessonForm').reset();
+      document.getElementById('lessonDuration').value = '45';
+      document.getElementById('lessonCost').value = '0';
+      document.getElementById('lessonDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('cancelLessonBtn').style.display = 'none';
+    }
+
+    const debouncedFilterLessons = debounce(filterLessons, 300);
+
+    function filterLessons() {
+      const searchTerm = document.getElementById('lessonSearch').value.toLowerCase();
+      const filterValue = document.getElementById('lessonFilter').value;
+      const lessonItems = document.querySelectorAll('#lessonsList .lesson-item');
+      
+      lessonItems.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        const isPaid = item.classList.contains('paid');
+        const lessonDateStr = item.dataset.date;
+        const lessonDate = new Date(lessonDateStr);
+        
+        let show = text.includes(searchTerm);
+        
+        if (show && filterValue) {
+          const now = new Date();
+          const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+          
+          switch(filterValue) {
+            case 'paid':
+              show = isPaid;
+              break;
+            case 'unpaid':
+              show = !isPaid;
+              break;
+            case 'thisweek':
+              show = lessonDate >= weekAgo;
+              break;
+            case 'thismonth':
+              show = lessonDate >= monthStart;
+              break;
+            case 'rated':
+              show = item.textContent.includes('⭐');
+              break;
+          }
+        }
+        
+        item.style.display = show ? 'block' : 'none';
+      });
+    }
+
+    function toggleAdvancedFilters() {
+      const filters = document.getElementById('advancedFilters');
+      filters.classList.toggle('show');
+    }
+
+    function applyAdvancedFilters() {
+      const student = document.getElementById('filterStudent').value;
+      const dateFrom = document.getElementById('filterDateFrom').value;
+      const dateTo = document.getElementById('filterDateTo').value;
+      const lessonItems = document.querySelectorAll('#lessonsList .lesson-item');
+      
+      lessonItems.forEach(item => {
+        const itemStudent = item.querySelector('.lesson-title').nextElementSibling.textContent;
+        const itemDate = item.dataset.date;
+        
+        let show = true;
+        
+        if (student && !itemStudent.includes(student)) show = false;
+        if (dateFrom && itemDate < dateFrom) show = false;
+        if (dateTo && itemDate > dateTo) show = false;
+        
+        item.style.display = show ? 'block' : 'none';
+      });
+      
+      showNotification('סינון מתקדם הוחל', 'success');
+    }
+
+    function clearAdvancedFilters() {
+      document.getElementById('filterStudent').value = '';
+      document.getElementById('filterDateFrom').value = '';
+      document.getElementById('filterDateTo').value = '';
+      filterLessons();
+      showNotification('הסינון נוקה', 'info');
+    }
+
+    function showStudentLessons() {
+      const studentName = document.getElementById('lessonViewSelect').value;
+      const summaryDiv = document.getElementById('studentLessonsSummary');
+      
+      if (!studentName) {
+        summaryDiv.innerHTML = '';
+        return;
+      }
+      
+      const studentLessons = lessons.filter(l => l.studentName === studentName)
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+      
+      if (studentLessons.length === 0) {
+        summaryDiv.innerHTML = `
+          <div class="empty-state" style="margin-top: 24px;">
+            <div class="empty-icon">📚</div>
+            <h3 class="empty-title">אין שיעורים עדיין</h3>
+            <p class="empty-description">עדיין לא נוספו שיעורים עבור תלמיד זה</p>
+          </div>
+        `;
+        return;
+      }
+      
+      const paid = studentLessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const unpaid = studentLessons.filter(l => !l.paid).reduce((sum, l) => sum + l.cost, 0);
+      
+      summaryDiv.innerHTML = `
+        <div style="margin-top: 24px; padding: 24px; background: var(--gray-50); border-radius: 16px; border: 1px solid var(--gray-200);">
+          <h3 style="margin-bottom: 16px; color: var(--gray-900);">כל השיעורים של ${escapeHtml(studentName)}</h3>
+          <div class="stats-grid" style="margin-bottom: 24px;">
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number">${studentLessons.length}</div>
+              <div class="stat-label">סך שיעורים</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--success-600);">${paid.toLocaleString()}₪</div>
+              <div class="stat-label">שולם</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--danger-600);">${unpaid.toLocaleString()}₪</div>
+              <div class="stat-label">ממתין</div>
+            </div>
+          </div>
+          ${studentLessons.slice(0, 5).map(lesson => `
+            <div class="lesson-item ${lesson.paid ? 'paid' : 'unpaid'}" style="margin-bottom: 12px;">
+              <div class="lesson-header">
+                <div>
+                  <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                  <div class="lesson-details">
+                    <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                    ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                  </div>
+                </div>
+                <div class="lesson-price ${lesson.paid ? 'paid' : 'unpaid'}">
+                  ${lesson.cost}₪
+                  <div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+          ${studentLessons.length > 5 ? `<p style="text-align: center; color: var(--gray-500); margin-top: 16px;">ועוד ${studentLessons.length - 5} שיעורים...</p>` : ''}
+        </div>
+      `;
+    }
+
+    function showPaymentSummary() {
+      const studentName = document.getElementById('paymentStudent').value;
+      const summaryDiv = document.getElementById('paymentSummary');
+      
+      if (!studentName) {
+        summaryDiv.innerHTML = '';
+        return;
+      }
+      
+      const studentLessons = lessons.filter(l => l.studentName === studentName)
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
+      
+      if (studentLessons.length === 0) {
+        summaryDiv.innerHTML = `
+          <div class="empty-state" style="margin-top: 24px;">
+            <div class="empty-icon">💰</div>
+            <h3 class="empty-title">אין שיעורים</h3>
+            <p class="empty-description">אין שיעורים עבור תלמיד זה</p>
+          </div>
+        `;
+        return;
+      }
+      
+      const total = studentLessons.reduce((sum, l) => sum + l.cost, 0);
+      const paid = studentLessons.filter(l => l.paid).reduce((sum, l) => sum + l.cost, 0);
+      const unpaid = total - paid;
+      
+      summaryDiv.innerHTML = `
+        <div style="margin-top: 24px; padding: 24px; background: var(--gray-50); border-radius: 16px; border: 1px solid var(--gray-200);">
+          <h3 style="margin-bottom: 16px; color: var(--gray-900);">ניתוח מפורט עבור ${escapeHtml(studentName)}</h3>
+          <div class="stats-grid" style="margin-bottom: 24px;">
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--success-600);">${paid.toLocaleString()}₪</div>
+              <div class="stat-label">סך שולם</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number" style="color: var(--danger-600);">${unpaid.toLocaleString()}₪</div>
+              <div class="stat-label">סך ממתין</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number">${studentLessons.length}</div>
+              <div class="stat-label">סך שיעורים</div>
+            </div>
+            <div class="stat-card" style="margin: 0;">
+              <div class="stat-number">${Math.round((paid / Math.max(total, 1)) * 100)}%</div>
+              <div class="stat-label">אחוז תשלום</div>
+            </div>
+          </div>
+          
+          <h4 style="margin-bottom: 16px; color: var(--gray-700); font-size: 1.125rem;">רשימת שיעורים</h4>
+          <div style="max-height: 500px; overflow-y: auto;">
+            ${studentLessons.map(lesson => `
+              <div class="lesson-item ${lesson.paid ? 'paid' : 'unpaid'}" style="margin-bottom: 12px;">
+                <div class="lesson-header">
+                  <div>
+                    <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                    <div class="lesson-details">
+                      <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                      ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                      <span>• ⏱️ ${lesson.duration || 60} דק</span>
+                      ${lesson.rating ? `<span>• ${'⭐'.repeat(lesson.rating)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="lesson-price ${lesson.paid ? 'paid' : 'unpaid'}">
+                    ${lesson.cost}₪
+                    <div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div>
+                  </div>
+                </div>
+                <div class="lesson-actions">
+                  <button class="btn btn-sm btn-warning" onclick="editLesson(${lesson.id})">✏️ ערוך</button>
+                  <button class="btn btn-sm ${lesson.paid ? 'btn-secondary' : 'btn-success'}" onclick="togglePayment(${lesson.id})">
+                    ${lesson.paid ? 'ביטול תשלום' : '💰 סמן כשולם'}
+                  </button>
+                  <button class="btn btn-sm" onclick="showLessonDetails(${lesson.id})">👁️ פרטים</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // ===== CALENDAR =====
+    function setCalendarView(view) {
+      calendarView = view;
+      
+      document.querySelectorAll('.calendar-controls .btn').forEach(btn => {
+        btn.classList.remove('active');
+      });
+      
+      const viewBtn = document.getElementById(view + 'ViewBtn');
+      if (viewBtn) viewBtn.classList.add('active');
+      
+      updateCalendar();
+    }
+
+    function navigateCalendar(direction) {
+      if (calendarView === 'month') {
+        currentCalendarDate.setMonth(currentCalendarDate.getMonth() + direction);
+      } else if (calendarView === 'week') {
+        currentCalendarDate.setDate(currentCalendarDate.getDate() + (direction * 7));
+      }
+      updateCalendar();
+    }
+
+    function goToToday() {
+      currentCalendarDate = new Date();
+      updateCalendar();
+    }
+
+    function updateCalendar() {
+      const container = document.getElementById('calendarContainer');
+      const title = document.getElementById('calendarTitle');
+      
+      if (!container || !title) return;
+      
+      const monthNames = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+      
+      if (calendarView === 'month') {
+        title.textContent = `${monthNames[currentCalendarDate.getMonth()]} ${currentCalendarDate.getFullYear()}`;
+        renderMonthView(container);
+      } else if (calendarView === 'week') {
+        title.textContent = 'תצוגה שבועית';
+        renderWeekView(container);
+      } else if (calendarView === 'agenda') {
+        title.textContent = 'רשימת שיעורים';
+        renderAgendaView(container);
+      }
+    }
+
+    function renderMonthView(container) {
+      const year = currentCalendarDate.getFullYear();
+      const month = currentCalendarDate.getMonth();
+      const firstDay = new Date(year, month, 1);
+      const lastDay = new Date(year, month + 1, 0);
+      const startDate = new Date(firstDay);
+      startDate.setDate(startDate.getDate() - firstDay.getDay());
+      
+      const today = new Date();
+      const todayStr = DateFormatter.iso(today);
+      
+      // Detect mobile
+      const isMobile = window.innerWidth < 768;
+      const daysToShow = isMobile ? 35 : 42; // 5 weeks on mobile, 6 on desktop
+      
+      let html = '<div class="calendar-grid">';
+      
+      const dayHeaders = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+      dayHeaders.forEach(day => {
+        html += `<div class="calendar-day-header">${day}</div>`;
+      });
+      
+      for (let i = 0; i < daysToShow; i++) {
+        const currentDay = new Date(startDate);
+        currentDay.setDate(startDate.getDate() + i);
+        
+        const dayStr = DateFormatter.iso(currentDay);
+        const isCurrentMonth = currentDay.getMonth() === month;
+        const isToday = dayStr === todayStr;
+        
+        let classes = 'calendar-day';
+        if (isToday) classes += ' today';
+        if (!isCurrentMonth) classes += ' other-month';
+        
+        const dayLessons = lessons.filter(lesson => lesson.date === dayStr);
+        
+        html += `<div class="${classes}" onclick="openDayLessons('${dayStr}', event)">`;
+        html += `<div class="calendar-day-number">${currentDay.getDate()}</div>`;
+        
+        if (isMobile) {
+          // Mobile view: show badge with count and indicators
+          if (dayLessons.length > 0) {
+            html += `<div class="calendar-day-badge">${dayLessons.length}</div>`;
+            if (dayLessons.length <= 3) {
+              html += '<div class="calendar-day-indicators">';
+              dayLessons.forEach(lesson => {
+                const indicatorClass = lesson.paid ? 'paid' : 'unpaid';
+                html += `<div class="calendar-indicator ${indicatorClass}"></div>`;
+              });
+              html += '</div>';
+            }
+          }
+        } else {
+          // Desktop view: show full lesson details
+          dayLessons.forEach(lesson => {
+            const lessonClass = lesson.paid ? 'paid' : 'unpaid';
+            html += `<div class="calendar-lesson ${lessonClass}" onclick="showLessonDetails(${lesson.id}, event)" title="${escapeHtml(lesson.topic)} - ${lesson.cost}₪">`;
+            html += `${lesson.time || ''} ${escapeHtml(lesson.studentName)}`.trim();
+            html += '</div>';
+          });
+        }
+        
+        html += '</div>';
+      }
+      
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    function openDayLessons(dateStr, event) {
+      if (event) event.stopPropagation();
+      
+      const dayLessons = lessons.filter(l => l.date === dateStr);
+      
+      if (dayLessons.length === 0) {
+        openQuickAdd(dateStr);
+        return;
+      }
+      
+      // On mobile or when clicking a day with lessons, show them in a modal
+      const isMobile = window.innerWidth < 768;
+      if (!isMobile) {
+        openQuickAdd(dateStr);
+        return;
+      }
+      
+      const modal = document.getElementById('lessonDetailsModal');
+      const content = document.getElementById('lessonDetailsContent');
+      const modalHeader = modal.querySelector('.modal-header h3');
+      
+      const date = new Date(dateStr);
+      modalHeader.textContent = DateFormatter.long(date);
+      
+      content.innerHTML = `
+        <div style="max-height: 400px; overflow-y: auto;">
+          ${dayLessons.map(lesson => `
+            <div class="lesson-item ${lesson.paid ? 'paid' : 'unpaid'}" 
+                 style="margin-bottom: 12px; cursor: pointer;"
+                 onclick="showLessonDetails(${lesson.id})">
+              <div class="lesson-header">
+                <div style="flex: 1;">
+                  <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                  <div class="lesson-details">
+                    <span>👤 ${escapeHtml(lesson.studentName)}</span>
+                    ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                    <span>• ⏱️ ${lesson.duration || 60} דק</span>
+                  </div>
+                </div>
+                <div class="lesson-price ${lesson.paid ? 'paid' : 'unpaid'}">
+                  ${lesson.cost}₪
+                  <div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      
+      // Update action buttons
+      const editBtn = document.getElementById('editLessonBtn');
+      const toggleBtn = document.getElementById('togglePaymentBtn');
+      editBtn.style.display = 'none';
+      toggleBtn.textContent = '➕ הוסף שיעור';
+      toggleBtn.className = 'btn btn-success';
+      toggleBtn.onclick = () => {
+        closeLessonDetails();
+        openQuickAdd(dateStr);
+      };
+      
+      modal.classList.add('show');
+    }
+
+    function renderWeekView(container) {
+      container.innerHTML = '<div style="text-align: center; padding: 48px; color: var(--gray-500);">תצוגה שבועית - בפיתוח</div>';
+    }
+
+    function renderAgendaView(container) {
+      const sortedLessons = [...lessons].sort((a, b) => new Date(a.date) - new Date(b.date));
+      
+      if (sortedLessons.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📅</div>
+            <h3 class="empty-title">אין שיעורים ביומן</h3>
+            <p class="empty-description">התחל על ידי הוספת שיעורים למערכת</p>
+          </div>
+        `;
+        return;
+      }
+      
+      const lessonsByDate = {};
+      sortedLessons.forEach(lesson => {
+        if (!lessonsByDate[lesson.date]) {
+          lessonsByDate[lesson.date] = [];
+        }
+        lessonsByDate[lesson.date].push(lesson);
+      });
+      
+      let html = '<div style="max-height: 600px; overflow-y: auto;">';
+      
+      Object.keys(lessonsByDate).forEach(date => {
+        const dayLessons = lessonsByDate[date];
+        html += '<div style="margin-bottom: 24px; padding: 16px; background: var(--gray-50); border-radius: 12px; border: 1px solid var(--gray-200);">';
+        html += `<div style="font-size: 1.125rem; font-weight: 600; color: var(--gray-900); margin-bottom: 16px;">${DateFormatter.long(new Date(date))}</div>`;
+        
+        dayLessons.forEach(lesson => {
+          const lessonClass = lesson.paid ? 'paid' : 'unpaid';
+          html += `<div class="lesson-item ${lessonClass}" onclick="showLessonDetails(${lesson.id})" style="margin-bottom: 8px; cursor: pointer;">`;
+          html += '<div class="lesson-header">';
+          html += '<div>';
+          html += `<div class="lesson-title">${escapeHtml(lesson.topic)}</div>`;
+          html += `<div class="lesson-details">`;
+          html += `<span>👤 ${escapeHtml(lesson.studentName)}</span>`;
+          if (lesson.time) html += `<span>• 🕐 ${lesson.time}</span>`;
+          html += '</div></div>';
+          html += `<div class="lesson-price ${lessonClass}">${lesson.cost}₪<div class="lesson-status">${lesson.paid ? 'שולם' : 'לא שולם'}</div></div>`;
+          html += '</div></div>';
+        });
+        
+        html += '</div>';
+      });
+      
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    function quickAddLesson() {
+      openQuickAdd();
+    }
+
+    function openQuickAdd(date = null, time = null) {
+      const modal = document.getElementById('quickAddModal');
+      const quickDate = document.getElementById('quickDate');
+      const quickTime = document.getElementById('quickTime');
+      const quickStudent = document.getElementById('quickStudent');
+      
+      if (date) {
+        quickDate.value = date;
+      } else {
+        quickDate.value = new Date().toISOString().split('T')[0];
+      }
+      
+      if (time) {
+        quickTime.value = time;
+      } else {
+        quickTime.value = '16:00';
+      }
+      
+      modal.classList.add('show');
+      
+      setTimeout(() => {
+        if (students.length === 1) {
+          quickStudent.value = students[0].name;
+          document.getElementById('quickTopic')?.focus();
+        } else {
+          quickStudent.focus();
+        }
+      }, 100);
+    }
+
+    function closeQuickAdd() {
+      const modal = document.getElementById('quickAddModal');
+      const form = document.getElementById('quickAddForm');
+      modal.classList.remove('show');
+      if (form) form.reset();
+    }
+
+    function saveQuickLesson(event) {
+      event.preventDefault();
+      
+      const studentName = document.getElementById('quickStudent').value;
+      const topic = document.getElementById('quickTopic').value.trim();
+      const date = document.getElementById('quickDate').value;
+      const time = document.getElementById('quickTime').value;
+      const notes = document.getElementById('quickNotes')?.value.trim() || '';
+      const homework = document.getElementById('quickHomework')?.value.trim() || '';
+      
+      if (!studentName || !topic || !date || !time) {
+        showNotification('נא למלא את כל השדות', 'error');
+        return;
+      }
+      
+      const student = students.find(s => s.name === studentName);
+      const cost = student ? student.price : 100;
+      
+      const lesson = {
+        id: Date.now() + Math.random(),
+        studentName,
+        topic,
+        date,
+        time,
+        duration: 45,
+        cost,
+        rating: null,
+        paid: false,
+        notes,
+        homework,
+        createdAt: new Date().toISOString()
+      };
+      
+      lessons.push(lesson);
+      saveData();
+      updateViews('lessons', 'dashboard', 'calendar', 'payments');
+      closeQuickAdd();
+      
+      showNotification('שיעור נוסף בהצלחה ליומן', 'success');
+    }
+
+    function showLessonDetails(lessonId, event) {
+      if (event) event.stopPropagation();
+      
+      const lesson = lessons.find(l => l.id == lessonId);
+      if (!lesson) return;
+      
+      const modal = document.getElementById('lessonDetailsModal');
+      const content = document.getElementById('lessonDetailsContent');
+      const modalHeader = modal.querySelector('.modal-header h3');
+      const editBtn = document.getElementById('editLessonBtn');
+      const toggleBtn = document.getElementById('togglePaymentBtn');
+      
+      modalHeader.textContent = 'פרטי השיעור';
+      
+      const student = students.find(s => s.name === lesson.studentName);
+      
+      content.innerHTML = `
+        <div style="padding: 16px 0;">
+          <div style="background: ${lesson.paid ? 'var(--success-50)' : 'var(--danger-50)'}; padding: 24px; border-radius: 12px; border-right: 4px solid ${lesson.paid ? 'var(--success-500)' : 'var(--danger-500)'}; margin-bottom: 24px;">
+            <h3 style="font-size: 1.25rem; margin-bottom: 16px;">${escapeHtml(lesson.topic)}</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+              <div><strong>תלמיד:</strong> ${escapeHtml(lesson.studentName)}</div>
+              <div><strong>תאריך:</strong> ${DateFormatter.short(lesson.date)}</div>
+              <div><strong>שעה:</strong> ${lesson.time || 'לא צוין'}</div>
+              <div><strong>משך:</strong> ${lesson.duration || 60} דק׳</div>
+              <div><strong>עלות:</strong> <span style="color: ${lesson.paid ? 'var(--success-600)' : 'var(--danger-600)'}; font-weight: 700;">${lesson.cost}₪</span></div>
+              <div><strong>סטטוס:</strong> <span style="color: ${lesson.paid ? 'var(--success-600)' : 'var(--danger-600)'}; font-weight: 600;">${lesson.paid ? '✓ שולם' : '✗ לא שולם'}</span></div>
+            </div>
+            ${lesson.rating ? `<div style="margin-top: 12px;"><strong>דירוג:</strong> ${'⭐'.repeat(lesson.rating)}</div>` : ''}
+          </div>
+          ${lesson.notes ? `<div style="background: var(--gray-50); padding: 16px; border-radius: 12px; margin-bottom: 16px; border: 1px solid var(--gray-200);"><strong>הערות:</strong> ${escapeHtml(lesson.notes)}</div>` : ''}
+          ${lesson.homework ? `<div style="background: var(--primary-50); padding: 16px; border-radius: 12px; border: 1px solid var(--primary-200);"><strong>📚 שיעורי בית:</strong><br>${escapeHtml(lesson.homework).replace(/\n/g, '<br>')}</div>` : ''}
+        </div>
+      `;
+      
+      editBtn.style.display = 'inline-flex';
+      editBtn.onclick = () => {
+        closeLessonDetails();
+        editLesson(lessonId);
+      };
+      
+      toggleBtn.onclick = () => {
+        togglePayment(lessonId);
+        closeLessonDetails();
+      };
+      
+      toggleBtn.textContent = lesson.paid ? 'ביטול תשלום' : '💰 סמן כשולם';
+      toggleBtn.className = `btn ${lesson.paid ? 'btn-secondary' : 'btn-success'}`;
+      
+      modal.classList.add('show');
+    }
+
+    function closeLessonDetails() {
+      const modal = document.getElementById('lessonDetailsModal');
+      modal.classList.remove('show');
+    }
+
+    function showUnpaidLessons(studentName = null) {
+      let unpaidLessons = lessons.filter(l => !l.paid);
+      
+      // אם צוין תלמיד ספציפי, סנן רק את השיעורים שלו
+      if (studentName) {
+        unpaidLessons = unpaidLessons.filter(l => l.studentName === studentName);
+      }
+      
+      unpaidLessons.sort((a, b) => new Date(a.date) - new Date(b.date));
+      
+      const modal = document.getElementById('unpaidLessonsModal');
+      const content = document.getElementById('unpaidLessonsContent');
+      
+      // עדכן את הכותרת של המודל
+      const modalTitle = modal.querySelector('.modal-header h3');
+      if (studentName) {
+        modalTitle.textContent = `שיעורים שממתינים לתשלום - ${studentName}`;
+      } else {
+        modalTitle.textContent = 'שיעורים שממתינים לתשלום';
+      }
+      
+      if (unpaidLessons.length === 0) {
+        content.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">✅</div>
+            <h3 class="empty-title">כל השיעורים שולמו!</h3>
+            <p class="empty-description">${studentName ? `לתלמיד ${studentName} אין` : 'אין'} שיעורים שממתינים לתשלום</p>
+          </div>
+        `;
+      } else {
+        const totalUnpaid = unpaidLessons.reduce((sum, l) => sum + l.cost, 0);
+        
+        content.innerHTML = `
+          <div style="padding: 16px 0;">
+            <div style="background: var(--danger-50); padding: 20px; border-radius: 12px; border-right: 4px solid var(--danger-500); margin-bottom: 24px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+                <div>
+                  <div style="font-size: 0.875rem; color: var(--gray-600); margin-bottom: 4px;">סך הכל ממתין לתשלום</div>
+                  <div style="font-size: 2rem; font-weight: 700; color: var(--danger-600);">${totalUnpaid.toLocaleString()}₪</div>
+                </div>
+                <div>
+                  <div style="font-size: 0.875rem; color: var(--gray-600); margin-bottom: 4px;">מספר שיעורים</div>
+                  <div style="font-size: 2rem; font-weight: 700; color: var(--danger-600);">${unpaidLessons.length}</div>
+                </div>
+              </div>
+            </div>
+            
+            <div style="max-height: 500px; overflow-y: auto;">
+              ${unpaidLessons.map(lesson => `
+                <div class="lesson-item unpaid" style="margin-bottom: 12px;">
+                  <div class="lesson-header">
+                    <div style="flex: 1;">
+                      <div class="lesson-title">${escapeHtml(lesson.topic)}</div>
+                      <div class="lesson-details">
+                        <span>👤 ${escapeHtml(lesson.studentName)}</span>
+                        <span>•</span>
+                        <span>📅 ${DateFormatter.short(lesson.date)}</span>
+                        ${lesson.time ? `<span>• 🕐 ${lesson.time}</span>` : ''}
+                        <span>• ⏱️ ${lesson.duration || 45} דק</span>
+                      </div>
+                    </div>
+                    <div class="lesson-price unpaid">
+                      ${lesson.cost}₪
+                      <div class="lesson-status">לא שולם</div>
+                    </div>
+                  </div>
+                  <div class="lesson-actions">
+                    <button class="btn btn-sm btn-success" onclick="togglePaymentFromModal(${lesson.id}, ${studentName ? `'${studentName}'` : 'null'})">
+                      💰 סמן כשולם
+                    </button>
+                    <button class="btn btn-sm btn-warning" onclick="editLessonFromModal(${lesson.id})">
+                      ✏️ ערוך
+                    </button>
+                    <button class="btn btn-sm" onclick="showLessonDetails(${lesson.id})">
+                      👁️ פרטים
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      
+      modal.classList.add('show');
+    }
+
+    function closeUnpaidLessons() {
+      const modal = document.getElementById('unpaidLessonsModal');
+      modal.classList.remove('show');
+    }
+
+    function togglePaymentFromModal(lessonId, studentName = null) {
+      togglePayment(lessonId);
+      // עדכן את המודל
+      setTimeout(() => showUnpaidLessons(studentName), 300);
+    }
+
+    function editLessonFromModal(lessonId) {
+      closeUnpaidLessons();
+      editLesson(lessonId);
+    }
+
+    // ===== EXPORT/IMPORT =====
+    function exportToCSV() {
+      try {
+        const csvContent = [
+          ['תלמיד', 'נושא', 'תאריך', 'שעה', 'משך (דק\')', 'עלות (₪)', 'שולם', 'דירוג', 'הערות'],
+          ...lessons.map(l => [
+            l.studentName,
+            l.topic,
+            l.date,
+            l.time || '',
+            l.duration || 60,
+            l.cost,
+            l.paid ? 'כן' : 'לא',
+            l.rating || '',
+            l.notes || ''
+          ])
+        ].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
+        
+        const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `lessons_export_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showNotification('קובץ CSV יוצא בהצלחה', 'success');
+      } catch (error) {
+        console.error('Error exporting CSV:', error);
+        showNotification('שגיאה בייצוא הקובץ', 'error');
+      }
+    }
+
+    function backupData() {
+      try {
+        const data = {
+          students: students,
+          lessons: lessons,
+          backup_date: new Date().toISOString(),
+          version: "2.0"
+        };
+        
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `lesson_tracker_backup_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        
+        showNotification('גיבוי נשמר בהצלחה', 'success');
+      } catch (error) {
+        console.error('Error creating backup:', error);
+        showNotification('שגיאה ביצירת גיבוי', 'error');
+      }
+    }
+
+    // ===== INITIALIZATION =====
+    window.addEventListener('DOMContentLoaded', async function() {
+      const loader = document.getElementById('appLoader');
+      
+      try {
+        await loadData();
+        updateViews();
+        setCalendarView('month');
+        
+        if (loader) {
+          loader.classList.add('hide');
+          setTimeout(() => loader.remove(), 300);
+        }
+        
+        console.log('Application initialized successfully');
+      } catch (error) {
+        console.error('Initialization error:', error);
+        if (loader) {
+          loader.innerHTML = `
+            <div class="loader-content">
+              <div style="font-size: 3rem; margin-bottom: 16px;">⚠️</div>
+              <div style="color: var(--danger-600); font-size: 1.125rem; font-weight: 600; margin-bottom: 16px;">שגיאה בטעינת הנתונים</div>
+              <button class="btn" onclick="location.reload()">נסה שוב</button>
+            </div>
+          `;
+        }
+      }
+    });
+
+    // ===== KEYBOARD SHORTCUTS =====
+    document.addEventListener('keydown', function(e) {
+      if (e.ctrlKey && e.key === 's') {
+        e.preventDefault();
+        const activeTab = document.querySelector('.tab.active');
+        if (activeTab) {
+          const form = activeTab.querySelector('form');
+          if (form) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      }
+      
+      if (e.key === 'Escape') {
+        if (currentEditingStudent !== null) cancelStudentEdit();
+        if (currentEditingLesson !== null) cancelLessonEdit();
+        
+        const quickModal = document.getElementById('quickAddModal');
+        const detailsModal = document.getElementById('lessonDetailsModal');
+        if (quickModal && quickModal.classList.contains('show')) closeQuickAdd();
+        if (detailsModal && detailsModal.classList.contains('show')) closeLessonDetails();
+      }
+    });
+
+    // Close modals when clicking outside
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.addEventListener('click', function(e) {
+        if (e.target === modal) {
+          modal.classList.remove('show');
+        }
+      });
+    });
+
+    // Resize handler for calendar view
+    let resizeTimeout;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimeout);
+      resizeTimeout = setTimeout(() => {
+        if (document.querySelector('#calendar.active')) {
+          updateCalendar();
+        }
+      }, 250);
+    });
+
+    console.log('מערכת ניהול שיעורים - גרסה משודרגת מוכנה!');
+  </script>
+</body>
+</html>
